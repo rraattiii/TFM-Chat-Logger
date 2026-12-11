@@ -76,6 +76,16 @@ public static partial class Program
                 await MeasureSustainedFixtureAsync(Path.GetFullPath(qaOcr), Path.GetFullPath(qaOutput), seconds);
                 return 0;
             }
+            if (args is ["--qa-label-audit", var labelOcr, var labelOutput])
+            {
+                await AuditSustainedLabelsAsync(Path.GetFullPath(labelOcr), Path.GetFullPath(labelOutput));
+                return 0;
+            }
+            if (args is ["--qa-tray-exit-audit", var trayOutput])
+            {
+                await AuditTrayExitAsync(Path.GetFullPath(trayOutput));
+                return 0;
+            }
             if (args is ["--qa-transitions", var qaTransitions])
                 return await RunQaTransitionsAsync(Path.GetFullPath(qaTransitions));
             if (args is ["--qa-native-geometry", var qaGeometry])

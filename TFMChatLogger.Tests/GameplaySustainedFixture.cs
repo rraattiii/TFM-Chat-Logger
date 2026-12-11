@@ -21,7 +21,7 @@ public static partial class Program
             var index = Math.Min(rounds - 1, (int)(clock.Elapsed.TotalSeconds / 2));
             if (_last != index)
             {
-                _frame = RenderGameplayText($"[Room] [Fixture] round {index:D2}", false);
+                _frame = RenderGameplayText($"[Room] [Fixture] {SustainedLabel(index)}", false);
                 _last = index;
             }
             return Task.FromResult(_frame!);

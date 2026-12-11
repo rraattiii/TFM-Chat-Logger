@@ -6,7 +6,7 @@ The isolated Windows x64 executable is at `release/qa-private-beta/TFMChatLogger
 
 [Test case register](QA_CASE_REGISTER.csv) · [Coverage and commands](QA_COVERAGE.md)
 
-The register contains **208 cases**. It records 173 passes, 20 failures, 8 blocked cases and 7 untested cases. Failures include retained earlier attempts and exact-recognition misses. The register gives each result its own evidence and status.
+The initial campaign recorded **208 cases** with 173 passes, 20 failures, 8 blocked cases and 7 untested cases. Failures include retained earlier attempts and exact-recognition misses. The [QA follow-up](QA_TRIAGE.md) records the current disposition of each non-passing case and adds two diagnostic audits to the register.
 
 ## Verification
 
@@ -57,7 +57,7 @@ The baseline tray run collected 779.8 seconds over 771 samples. Approval expired
 
 The candidate completed a 60.8-second sustained check with all 30/30 exact unique rows, zero duplicates, zero OCR failures and SQLite integrity OK. It processed 72 captures and 30 OCR calls. Mean OCR latency was 200 ms and mean capture-to-save latency was 215 ms. Mean and peak sampled CPU were 0.49% and 2.35% of machine capacity, with 63.5 MiB peak working set.
 
-The 30-minute sustained run completed in 1800.3 seconds. All 900 fictional snapshots produced 900 saved rows. The journal contained 891 distinct matching round labels, eight repeated labels and one body outside the expected label format. SQLite integrity and foreign keys passed. The independently tracked OCR worker failure count was zero. The row count therefore passed the endurance check, while labelled completeness failed at 891/900, or 99%. The aggregate data cannot assign each text mismatch to a specific source snapshot.
+The 30-minute sustained run completed in 1800.3 seconds. All 900 fictional snapshots produced 900 saved rows. The journal contained 891 distinct matching round labels, eight repeated labels and one body outside the expected label format. SQLite integrity and foreign keys passed. The independently tracked OCR worker failure count was zero. The row count passed the endurance check and labelled completeness failed at 891/900, or 99%. The follow-up replay reproduced those figures and traced each mismatch to the raw Tesseract output. [Label audit](QA_TRIAGE.md#repeated-labels)
 
 | 30-minute measurement | Result |
 | --- | --- |
