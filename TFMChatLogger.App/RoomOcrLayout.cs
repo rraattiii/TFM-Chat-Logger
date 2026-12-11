@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using TFMChatLogger.Core;
 using Rectangle = System.Drawing.Rectangle;
@@ -41,6 +42,7 @@ internal static partial class RoomOcrLayout
         var headers = new HashSet<int>();
         var continuations = new HashSet<int>();
         var positions = new Dictionary<int, ChatRowPosition>();
+        var chatTextPositions = new List<ChatRowPosition>();
         var visual = new List<(int Index, Rectangle Bounds, RoomPalette Palette)>();
         (Rectangle Bounds, LineKey Key, RoomPalette Palette)? wrapFrom = null;
         foreach (var group in words.GroupBy(row => row.Key))
@@ -58,9 +60,16 @@ internal static partial class RoomOcrLayout
 
             var first = line[0].Bounds;
             var bounds = line.Select(word => word.Bounds).Aggregate(Rectangle.Union);
-            positions.Add(index, new(bounds.Top, bounds.Height, crop.Width, crop.Height));
+            var position = new ChatRowPosition(bounds.Top, bounds.Height, crop.Width, crop.Height);
+            positions.Add(index, position);
             var inks = Rectangle.FromLTRB(0, bounds.Top, bounds.Right, bounds.Bottom);
             var atMargin = first.Left <= Math.Max(8, first.Height);
+            // An OCR box can also describe a divider, button, or trim.
+            // Keep it in the transcript, but require text and chat ink before
+            // allowing it to extend the occupied portion of the message list.
+            if (atMargin && line.Any(word => word.Text.EnumerateRunes().Any(Rune.IsLetterOrDigit) &&
+                HasInk(crop, word.Bounds, IsChatTextInk, 2)))
+                chatTextPositions.Add(position);
             RoomPalette? palette = null;
             if (atMargin && line.Length > 1 && !HasInk(crop, inks, IsNonRoomInk, 2))
             {
@@ -100,7 +109,8 @@ internal static partial class RoomOcrLayout
             wrapFrom = palette is { } verified && crop.Width - bounds.Right <= bounds.Height * 3
                 ? (bounds, group.Key, verified) : null;
         }
-        return new(string.Join("\n", transcript), new(headers, continuations, ReadVisualRows(crop, visual, cancellationToken), positions));
+        return new(string.Join("\n", transcript),
+            new(headers, continuations, ReadVisualRows(crop, visual, cancellationToken), positions, chatTextPositions));
     }
 
     private static bool AdjacentLine(LineKey previous, Rectangle before, LineKey current, Rectangle after)
@@ -236,6 +246,7 @@ internal static partial class RoomOcrLayout
         c.G >= 118 && c.G - c.R >= 24 && c.G - c.B >= 17;
     private static bool IsOtherText(Color c) => IsNonRoomInk(c) || IsRoomName(c) ||
         c.G >= 100 && c.B - c.R >= 29 && c.B - c.G >= 31;
+    private static bool IsChatTextInk(Color c) => IsLavender(c) || IsShamanCyan(c) || IsOtherText(c);
 
     private readonly record struct Word(string Text, Rectangle Bounds);
     private readonly record struct LineKey(string Page, string Paragraph, int Number);

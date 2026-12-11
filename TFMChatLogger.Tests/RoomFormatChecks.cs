@@ -153,7 +153,8 @@ public static partial class Program
         static string Marker(string content) => content.Split(' ', 2)[0].Replace('O', '0');
     }
 
-    private static Bitmap PaintRoomBatch(IEnumerable<string> messages, Size? size = null, bool shaman = false)
+    private static Bitmap PaintRoomBatch(IEnumerable<string> messages, Size? size = null, bool shaman = false,
+        float textScale = 1)
     {
         var dimensions = size ?? new Size(1536, 793);
         var image = new Bitmap(dimensions.Width, dimensions.Height, PixelFormat.Format32bppRgb);
@@ -161,10 +162,11 @@ public static partial class Program
         OfflineChatWindow.PaintScene(graphics, image.Size, []);
         var stageWidth = image.Height * 4 / 3;
         var stageLeft = (image.Width - stageWidth) / 2;
-        var left = stageLeft + 10;
+        var left = stageLeft + (int)Math.Round(10 * textScale);
         var maxRight = stageLeft + (int)(stageWidth * .595) - 4;
-        var y = (int)(image.Height * .64) + 12;
-        using var font = new Font("Tahoma", 18, GraphicsUnit.Pixel);
+        var y = (int)(image.Height * .64) + (int)Math.Round(12 * textScale);
+        var lineStep = (int)Math.Round(23 * textScale);
+        using var font = new Font("Tahoma", 18 * textScale, GraphicsUnit.Pixel);
         using var teal = new SolidBrush(RoomNameColor);
         using var body = new SolidBrush(shaman ? ShamanBodyColor : RoomBodyColor);
         using var warm = new SolidBrush(WhisperColor);
@@ -172,22 +174,22 @@ public static partial class Program
         graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         var style = StringFormat.GenericTypographic;
         graphics.DrawString("Room announcement automated fixture", font, cool, left, y, style);
-        y += 23;
+        y += lineStep;
         graphics.DrawString("[Peer] PRIVATE_ONLY", font, warm, left, y, style);
-        y += 23;
+        y += lineStep;
         foreach (var message in messages)
         {
             const string name = "[Fixture]";
             graphics.DrawString(name, font, teal, left, y, style);
-            var x = left + graphics.MeasureString(name + " ", font, int.MaxValue, style).Width + 4;
+            var x = left + graphics.MeasureString(name + " ", font, int.MaxValue, style).Width + 4 * textScale;
             foreach (var word in message.Split(' '))
             {
-                var width = graphics.MeasureString(word + " ", font, int.MaxValue, style).Width + 4;
-                if (x + width > maxRight) { x = left; y += 23; }
+                var width = graphics.MeasureString(word + " ", font, int.MaxValue, style).Width + 4 * textScale;
+                if (x + width > maxRight) { x = left; y += lineStep; }
                 graphics.DrawString(word, font, body, x, y, style);
                 x += width;
             }
-            y += 23;
+            y += lineStep;
         }
         return image;
     }

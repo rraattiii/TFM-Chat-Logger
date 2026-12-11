@@ -80,6 +80,21 @@ public static partial class Program
         Check(physicalTail.Saved.SequenceEqual(["after old text"]),
             "previously visible pixels and disabled private chat cannot be saved as new messages");
 
+        var footer = await Replay("compact-interface-footer",
+        [
+            [(40, Player("anchor one")), (60, Player("anchor two")), (148, "Options: open"), (174, "-")],
+            [(40, Player("anchor one")), (60, Player("anchor two")), (80, Player("after footer")),
+             (148, "Options: open"), (174, "-")],
+            [(20, Player("historical line")), (60, Player("anchor one")), (80, Player("anchor two")),
+             (148, "Options: open"), (174, "-")],
+            [(40, Player("anchor one")), (60, Player("anchor two")), (80, Player("after footer")),
+             (148, "Options: open"), (174, "-")],
+            [(40, Player("anchor one")), (60, Player("anchor two")), (80, Player("after footer")),
+             (100, Player("after footer")), (148, "Options: open"), (174, "-")]
+        ]);
+        Check(footer.State == JournalRunState.Recording && footer.Saved.SequenceEqual(["after footer", "after footer"]),
+            "detached labels and punctuation cannot block live appends, relax history protection, or erase repeats");
+
         var unreadableStartup = await Replay("unpositioned-first-read",
         [
             [(-1, Player("unpositioned"))],
@@ -112,7 +127,9 @@ public static partial class Program
                         var positions = rows.Select((row, order) => (row, order)).Where(pair => pair.row.Y >= 0).ToDictionary(
                             pair => pair.order, pair => new ChatRowPosition(pair.row.Y, 14, 450, heights?[index] ?? 200));
                         recognition.Emit(string.Join('\n', rows.Select(row => row.Text)), DateTimeOffset.UnixEpoch.AddSeconds(index),
-                            roomRows: new RoomRowEvidence(new HashSet<int>(), new HashSet<int>(), Positions: positions));
+                            roomRows: new RoomRowEvidence(new HashSet<int>(), new HashSet<int>(), Positions: positions,
+                                ChatTextPositions: positions.Where(pair => rows[pair.Key].Text.Any(char.IsLetterOrDigit))
+                                    .Select(pair => pair.Value).ToArray()));
                         var d = recorder.Diagnostics;
                         Console.WriteLine($"{scenario} frame {index + 1}: state={recorder.State} OCR={d.SuccessfulOcrCount} " +
                             $"parsed={d.ParsedMessageCount} rejected={d.RejectedMessageCount} duplicates={d.DuplicateCount} " +

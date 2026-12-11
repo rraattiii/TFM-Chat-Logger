@@ -19,7 +19,8 @@ public sealed record RecognitionDiagnostic(string Text, TimeSpan Duration, strin
 public sealed record ChatRowPosition(int Top, int Height, int FrameWidth, int FrameHeight);
 public sealed record RoomRowVisual(int Top, int Height, int FrameWidth, ulong InkFingerprint);
 public sealed record RoomRowEvidence(IReadOnlySet<int> Headers, IReadOnlySet<int> Continuations,
-    IReadOnlyDictionary<int, RoomRowVisual>? VisualRows = null, IReadOnlyDictionary<int, ChatRowPosition>? Positions = null);
+    IReadOnlyDictionary<int, RoomRowVisual>? VisualRows = null, IReadOnlyDictionary<int, ChatRowPosition>? Positions = null,
+    IReadOnlyList<ChatRowPosition>? ChatTextPositions = null);
 public sealed record JournalOcrResult(string Text, RoomRowEvidence RoomRows);
 public enum ChatCaptureOutcome { Accepted, Unchanged, WindowUnavailable, PrintWindowFailed, TimedOut, BlankFrame, RegionUnverified }
 public sealed record JournalCaptureFrame(byte[]? Image, ChatCaptureOutcome Outcome);

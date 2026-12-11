@@ -33,6 +33,12 @@ public static partial class Program
     {
         try
         {
+            if (args is ["--compact-viewport-fixtures", var compactOcr, var compactOutput])
+            {
+                await VerifyCompactNativeViewportsAsync(Path.GetFullPath(compactOcr), Path.GetFullPath(compactOutput));
+                Console.WriteLine($"PASS: {_passed} compact viewport fixture assertions");
+                return 0;
+            }
             if (args.Length == 3 && (args[0] is "--offline-window-suite" or "--offline-window-suite-review" or "--private-beta-window-suite"))
             {
                 await RunOfflineWindowSuiteAsync(Path.GetFullPath(args[1]), Path.GetFullPath(args[2]),

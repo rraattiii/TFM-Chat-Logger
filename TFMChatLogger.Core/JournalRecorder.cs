@@ -289,7 +289,21 @@ public sealed class JournalRecorder : IJournalRecorder
             // the OCR engine misses every overlapping player line.
             observed = parsed.Messages.Where(message => message.Status == ParsingStatus.Parsed ||
                 message.Status == ParsingStatus.SystemNotification && message.Position is not null).ToArray();
-            bottom = diagnostic.RoomRows?.Positions?.Values.MaxBy(position => position.Top);
+            var chatText = diagnostic.RoomRows?.ChatTextPositions;
+            if (chatText is not null)
+            {
+                observed = observed.Where(message => IsIdentifiedChatRow(message) ||
+                    message.Position is { } position && chatText.Contains(position)).ToArray();
+                // A detached interface label can look like an unclassified
+                // player line. Only keep those within the occupied chat block.
+                var anchor = observed.LastOrDefault(IsIdentifiedChatRow) ?? observed.LastOrDefault();
+                bottom = ChatViewport.OccupiedBottom(anchor?.Position, chatText);
+                if (bottom is { } end)
+                    observed = observed.Where(message => IsIdentifiedChatRow(message) ||
+                        message.Position!.Top <= end.Top).ToArray();
+            }
+            else
+                bottom = observed.LastOrDefault()?.Position;
             var confirmedAt = Volatile.Read(ref run.ConfirmedAt);
             var confirmed = confirmedAt != 0 && diagnostic.CaptureStartTick >= confirmedAt;
             fresh = viewport.Observe(observed, bottom, confirmed, out var overlap);
@@ -400,6 +414,9 @@ public sealed class JournalRecorder : IJournalRecorder
         Volatile.Write(ref _phase, (int)state);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private static bool IsIdentifiedChatRow(ParsedChatMessage message) =>
+        message.Status == ParsingStatus.SystemNotification || message.Channel is not (null or ChatChannel.Unknown);
 
     private static bool Allowed(ParsedChatMessage message, AppSettings settings) =>
         message.Status == ParsingStatus.Parsed && !string.IsNullOrWhiteSpace(message.Message) &&

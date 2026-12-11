@@ -17,6 +17,26 @@ internal sealed class ChatViewport
         _ => null
     };
 
+    internal static ChatRowPosition? OccupiedBottom(ChatRowPosition? bottom,
+        IReadOnlyList<ChatRowPosition>? textPositions)
+    {
+        if (bottom is null || textPositions is null) return bottom;
+
+        // A wrapped or unreadable chat line can extend the baseline only if
+        // text evidence connects it to the last positioned message or notice.
+        // Derive the expected gap and glyph size from the current chat scale.
+        var lineHeight = bottom.Height;
+        foreach (var position in textPositions.OrderBy(position => position.Top))
+        {
+            if (position.FrameWidth != bottom.FrameWidth || position.FrameHeight != bottom.FrameHeight) continue;
+            var step = position.Top - bottom.Top;
+            if (step > lineHeight * 2) break;
+            if (step * 2 < lineHeight || position.Height * 2 < lineHeight || position.Height > lineHeight * 2) continue;
+            bottom = position;
+        }
+        return bottom;
+    }
+
     internal IReadOnlyList<ParsedChatMessage> Observe(IReadOnlyList<ParsedChatMessage> observed,
         ChatRowPosition? bottom, bool reset, out int skipped)
     {
@@ -90,7 +110,7 @@ internal sealed class ChatViewport
         int shift, out int skipped)
     {
         // The physical end of the last accepted view can be below its last
-        // successfully parsed message, such as on a wrapped or unrecognized line.
+        // successfully parsed message when an adjacent line carries chat text.
         var last = _liveBottom ?? _live[^1].Position!;
         var projectedBottom = RelativeTop(last) + shift + PositionTolerance;
         skipped = matched;
