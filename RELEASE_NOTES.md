@@ -6,6 +6,7 @@ An unofficial Windows x64 journal for visible Transformice chat. This release is
 - Explicit capture approval, Pause and Resume in the main window and tray, and background capture of the verified game window while its chat is available.
 - Consistent brown styling, simpler Settings, local shutdown diagnostics, and a per-user installer. Windows startup and private-message saving are off on fresh profiles.
 - Existing installed profiles keep their journals and preferences. Automatic missed-message recovery and experimental recognition are outside this release.
+- The OCR worker includes an upstream Leptonica security fix. The installer removes the obsolete curl, SSH and GIF libraries from earlier candidates. The draft includes the native source bundle and third-party notices.
 
 ## Known limits
 

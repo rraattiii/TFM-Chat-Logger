@@ -78,10 +78,18 @@ function Build-Library([string]$Name, [string[]]$Extra) {
 Build-Library 'zlib-1.4' @('-DZLIB_BUILD_SHARED=OFF','-DZLIB_BUILD_TESTING=OFF')
 $zlib = @("-DZLIB_INCLUDE_DIR=$prefix/include","-DZLIB_LIBRARY=$prefix/lib/libzs.a")
 Build-Library 'libpng-1.6.59' ($zlib + @('-DPNG_SHARED=OFF','-DPNG_TESTS=OFF','-DPNG_TOOLS=OFF','-DPNG_EXECUTABLES=OFF'))
+Build-Library 'libjpeg-turbo-3.2.1' @('-DENABLE_SHARED=OFF','-DWITH_SIMD=OFF','-DWITH_TURBOJPEG=OFF','-DWITH_TOOLS=OFF','-DWITH_TESTS=OFF')
+Build-Library 'tiff-4.7.2' @(
+    '-Dtiff-tools=OFF','-Dtiff-tests=OFF','-Dtiff-contrib=OFF','-Dtiff-docs=OFF','-Dcxx=OFF',
+    '-Djpeg=OFF','-Dold-jpeg=OFF','-Djbig=OFF','-Dzstd=OFF','-Dlzma=OFF','-Dwebp=OFF',
+    '-Dlerc=OFF','-Dzlib=OFF','-Dlibdeflate=OFF'
+)
 Build-Library 'leptonica-1.87.0' ($zlib + @(
     "-DPNG_LIBRARY=$prefix/lib/libpng16.a","-DPNG_PNG_INCLUDE_DIR=$prefix/include",
-    '-DSW_BUILD=OFF','-DBUILD_PROG=OFF','-DENABLE_GIF=OFF','-DENABLE_JPEG=OFF',
-    '-DENABLE_TIFF=OFF','-DENABLE_WEBP=OFF','-DENABLE_OPENJPEG=OFF'
+    "-DTIFF_LIBRARY=$prefix/lib/libtiff.a","-DTIFF_INCLUDE_DIR=$prefix/include",
+    "-DJPEG_LIBRARY=$prefix/lib/libjpeg.a","-DJPEG_INCLUDE_DIR=$prefix/include",
+    '-DSW_BUILD=OFF','-DBUILD_PROG=OFF','-DENABLE_GIF=OFF','-DENABLE_JPEG=ON',
+    '-DENABLE_TIFF=ON','-DENABLE_WEBP=OFF','-DENABLE_OPENJPEG=OFF'
 ))
 
 $tesseractBuild = Join-Path $destinationPath 'build/tesseract'
@@ -105,6 +113,11 @@ Copy-Item -LiteralPath (Join-Path $sourceDir 'tesseract-5.5.5/AUTHORS') -Destina
 Copy-Item -LiteralPath (Join-Path $leptonica 'leptonica-license.txt') -Destination (Join-Path $notices 'Leptonica-BSD-2-Clause.txt')
 Copy-Item -LiteralPath (Join-Path $sourceDir 'libpng-1.6.59/LICENSE') -Destination (Join-Path $notices 'libpng-LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $sourceDir 'zlib-1.4/LICENSE') -Destination (Join-Path $notices 'zlib-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $sourceDir 'tiff-4.7.2/LICENSE.md') -Destination (Join-Path $notices 'libtiff-LICENSE.md')
+$jpeg = Join-Path $sourceDir 'libjpeg-turbo-3.2.1'
+Copy-Item -LiteralPath (Join-Path $jpeg 'LICENSE.md') -Destination (Join-Path $notices 'libjpeg-turbo-LICENSE.md')
+Copy-Item -LiteralPath (Join-Path $jpeg 'README.ijg') -Destination (Join-Path $notices 'libjpeg-turbo-README.ijg')
+Copy-Item -LiteralPath (Join-Path $jpeg 'simd/nasm/jsimdext.inc') -Destination (Join-Path $notices 'libjpeg-turbo-jsimdext.inc')
 $runtimeNotices = Join-Path $notices 'Toolchain'
 New-Item -ItemType Directory -Path $runtimeNotices | Out-Null
 Copy-Item -LiteralPath (Join-Path $llvm 'LICENSE.TXT') -Destination (Join-Path $runtimeNotices 'LLVM-LICENSE.TXT')
@@ -121,4 +134,8 @@ if (!$dependencies -or ($dependencies | Where-Object { $_ -notmatch '^(KERNEL32|
 }
 $dependencies | Set-Content -LiteralPath (Join-Path $destinationPath 'imports.txt')
 & $exe --version
+$languages = & $exe --tessdata-dir (Join-Path $payload 'tessdata') --list-langs 2>&1
+if ($languages -notcontains 'eng' -or ($languages -match '^Error')) {
+    throw "OCR initialization failed: $($languages -join ' ')"
+}
 Get-ChildItem -LiteralPath $payload -Recurse -File | Get-FileHash -Algorithm SHA256

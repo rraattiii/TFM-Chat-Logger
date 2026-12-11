@@ -37,7 +37,8 @@ try {
 
     $nativeNotices = Join-Path $notices 'Native-OCR'
     New-Item -ItemType Directory -Path $nativeNotices | Out-Null
-    foreach ($name in 'Tesseract-and-English-model-Apache-2.0.txt','Tesseract-AUTHORS.txt','Leptonica-BSD-2-Clause.txt','libpng-LICENSE.txt','zlib-LICENSE.txt') {
+    foreach ($name in 'Tesseract-and-English-model-Apache-2.0.txt','Tesseract-AUTHORS.txt','Leptonica-BSD-2-Clause.txt','libpng-LICENSE.txt','zlib-LICENSE.txt',
+                      'libtiff-LICENSE.md','libjpeg-turbo-LICENSE.md','libjpeg-turbo-README.ijg','libjpeg-turbo-jsimdext.inc') {
         Copy-Item -LiteralPath (Join-Path (Join-Path $ocrBuild 'notices') $name) -Destination $nativeNotices
     }
     Copy-Item -LiteralPath (Join-Path $ocrBuild 'notices/Toolchain') -Destination $nativeNotices -Recurse

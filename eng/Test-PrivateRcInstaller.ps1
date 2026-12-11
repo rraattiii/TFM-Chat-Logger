@@ -110,8 +110,8 @@ try {
     }
     & $installedExe --verify-runtime | Out-Null
     Check ($LASTEXITCODE -eq 0) 'Installed executable loads its bundled .NET runtime and SQLite.'
-    $languages = & (Join-Path $installed 'ocr/tesseract.exe') --tessdata-dir (Join-Path $installed 'ocr/tessdata') --list-langs
-    Check ($LASTEXITCODE -eq 0 -and $languages -contains 'eng') 'Installed Tesseract loads its native libraries and English model.'
+    $languages = & (Join-Path $installed 'ocr/tesseract.exe') --tessdata-dir (Join-Path $installed 'ocr/tessdata') --list-langs 2>&1
+    Check ($LASTEXITCODE -eq 0 -and $languages -contains 'eng' -and !($languages -match '^Error')) 'Installed Tesseract loads its libraries and English model without initialization errors.'
 
     Set-ItemProperty -LiteralPath $runKey -Name $startupName -Value ('"' + $installedExe + '" --tray')
     Invoke-FixtureUninstall ($silent + ('/LOG="' + (Join-Path $evidence 'uninstall.log') + '"'))

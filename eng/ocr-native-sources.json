@@ -19,6 +19,14 @@
     "url": "https://github.com/madler/zlib/archive/refs/tags/v1.4.tar.gz",
     "sha256": "4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa"
   },
+  "tiff-4.7.2.tar.gz": {
+    "url": "https://download.osgeo.org/libtiff/tiff-4.7.2.tar.gz",
+    "sha256": "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a"
+  },
+  "libjpeg-turbo-3.2.1.tar.gz": {
+    "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz",
+    "sha256": "c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f"
+  },
   "eng.pkg.tar.zst": {
     "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tesseract-data-eng-4.1.0-3-any.pkg.tar.zst",
     "sha256": "543111e842aeebe248839902945b3883f9bf79b58787a1696d6ac211c13f7029"
