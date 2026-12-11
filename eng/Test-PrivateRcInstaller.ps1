@@ -41,6 +41,28 @@ function Invoke-Setup([string]$Executable, [string[]]$Arguments) {
     if ($process.ExitCode -ne 0) { throw "Installer fixture exited with code $($process.ExitCode)." }
 }
 
+function Get-FixtureUninstaller {
+    $registration = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
+    if (!$registration) { return }
+    if ($registration.UninstallString -notmatch '^"([^"]+)"$') { throw 'Unexpected QA uninstall command.' }
+    $path = $Matches[1]
+    if ((Split-Path -Parent $path) -ne $installed -or (Split-Path -Leaf $path) -notmatch '^unins\d{3}\.exe$') {
+        throw 'QA uninstall command is outside the isolated install directory.'
+    }
+    return $path
+}
+
+function Invoke-FixtureUninstall([string[]]$Arguments) {
+    $path = Get-FixtureUninstaller
+    if (!$path -or !(Test-Path -LiteralPath $path)) { throw 'The QA uninstaller is missing.' }
+    Invoke-Setup $path $Arguments
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (Test-Path -LiteralPath $path) {
+        if ($timer.Elapsed.TotalSeconds -ge 15) { throw 'The QA uninstaller did not finish removing itself.' }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
 if ((Test-Path -LiteralPath $evidence) -or (Test-Path -LiteralPath $desktop) -or
     (Test-Path -LiteralPath $startMenu) -or (Test-Path -LiteralPath $uninstallKey) -or
     (Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) {
@@ -63,11 +85,11 @@ sqlite3.exe -batch $dbPath "CREATE TABLE Journal(Message TEXT); INSERT INTO Jour
 $originalHash = (Get-FileHash -LiteralPath $dbPath).Hash
 $silent = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 $installArgs = $silent + @('/TASKS=desktopicon',('/DIR="' + $installed + '"'))
-$uninstaller = Join-Path $installed 'unins000.exe'
 try {
     Invoke-Setup (Join-Path $earlierSetup $previousSetupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'install.log') + '"'))
     Check ((Get-FileHash -LiteralPath $installedExe).Hash -eq (Get-FileHash -LiteralPath $previous).Hash) 'Fresh installation copies the baseline executable.'
-    Check ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath $uninstaller)) 'Installer registers a per-user uninstaller.'
+    $uninstaller = Get-FixtureUninstaller
+    Check ($uninstaller -and (Test-Path -LiteralPath $uninstaller)) 'Installer registers a per-user uninstaller.'
     Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash) 'Fresh installation preserves the disposable journal and settings.'
 
     Invoke-Setup (Join-Path $latestSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'update.log') + '"'))
@@ -90,7 +112,7 @@ try {
     Check ($LASTEXITCODE -eq 0 -and $languages -contains 'eng') 'Installed Tesseract loads its native libraries and English model.'
 
     Set-ItemProperty -LiteralPath $runKey -Name $startupName -Value ('"' + $installedExe + '" --tray')
-    Invoke-Setup $uninstaller ($silent + ('/LOG="' + (Join-Path $evidence 'uninstall.log') + '"'))
+    Invoke-FixtureUninstall ($silent + ('/LOG="' + (Join-Path $evidence 'uninstall.log') + '"'))
     Check (!(Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) 'Uninstall removes the startup entry for the removed executable.'
     Check (!(Test-Path -LiteralPath $startMenu) -and !(Test-Path -LiteralPath $desktop)) 'Uninstall removes both shortcuts.'
     Check (!(Test-Path -LiteralPath $installedExe) -and !(Test-Path -LiteralPath $uninstallKey)) 'Uninstall removes the app and its uninstall registration.'
@@ -111,11 +133,11 @@ try {
     Check (!(Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) 'Fresh installation leaves Windows startup unregistered.'
     $logLine = $firstRun | Where-Object { $_ -like 'Lifecycle log: *' } | Select-Object -First 1
     if ($logLine) { Move-Item -LiteralPath $logLine.Substring(15) -Destination (Join-Path $evidence 'fresh-candidate-lifecycle.jsonl') }
+    Invoke-FixtureUninstall ($silent + ('/LOG="' + (Join-Path $evidence 'fresh-candidate-uninstall.log') + '"'))
+    Check (!(Test-Path -LiteralPath $uninstallKey) -and !(Test-Path -LiteralPath $desktop) -and !(Test-Path -LiteralPath $startMenu)) 'Fresh install cleanup removes the QA registration and shortcuts.'
     Write-Output "PASS $checks isolated installer checks."
 }
 finally {
-    if ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath $uninstaller)) {
-        Invoke-Setup $uninstaller $silent
-    }
+    if (Test-Path -LiteralPath $uninstallKey) { Invoke-FixtureUninstall $silent }
     Remove-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue
 }
