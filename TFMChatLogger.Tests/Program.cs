@@ -64,6 +64,13 @@ public static partial class Program
                 await MeasureSustainedFixtureAsync(Path.GetFullPath(sustainFolder), Path.GetFullPath(sustainOutput));
                 return 0;
             }
+            if (args is ["--gameplay-endurance", var enduranceFolder, var enduranceOutput])
+            {
+                await RunOfflineWindowSuiteAsync(Path.GetFullPath(enduranceFolder), Path.GetFullPath(enduranceOutput),
+                    reviewUi: false, endurance: true);
+                Console.WriteLine($"PASS: {_passed} gameplay endurance assertions");
+                return 0;
+            }
             if (args.Length is 3 or 4 && args[0] is "--recognition-benchmark" or "--text-accuracy-refinement" or "--text-accuracy-local")
             {
                 await RunRecognitionBenchmarkAsync(Path.GetFullPath(args[1]), Path.GetFullPath(args[2]),

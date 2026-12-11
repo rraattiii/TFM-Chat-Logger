@@ -16,7 +16,7 @@ public static partial class Program
     private sealed record OfflineCheck(string Name, bool Passed, string Detail);
 
     private static Task RunOfflineWindowSuiteAsync(string ocrFolder, string evidenceParent, bool reviewUi, bool privateBeta = false,
-        bool controlledLiveTest = false)
+        bool controlledLiveTest = false, bool endurance = false)
     {
         Directory.CreateDirectory(evidenceParent);
         if (File.GetAttributes(evidenceParent).HasFlag(FileAttributes.ReparsePoint))
@@ -40,7 +40,8 @@ public static partial class Program
                 {
                     try
                     {
-                        if (privateBeta) await ExercisePrivateBetaWindowAsync(ocrFolder, output, controlledLiveTest);
+                        if (endurance) await MeasureGameplayEnduranceAsync(ocrFolder, output);
+                        else if (privateBeta) await ExercisePrivateBetaWindowAsync(ocrFolder, output, controlledLiveTest);
                         else await ExerciseOfflineWindowAsync(ocrFolder, output, reviewUi, app);
                         completed.TrySetResult();
                         app.Shutdown();

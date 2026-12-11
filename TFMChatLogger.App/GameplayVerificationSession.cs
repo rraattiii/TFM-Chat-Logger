@@ -125,6 +125,8 @@ internal sealed class GameplayVerificationSession : IDisposable
     internal void Saved(long captureTick, long id, double elapsedMs) =>
         Write("commit", new { captureTick, id, elapsedMs });
 
+    internal void Expired() => Write("authorization-expired", new { });
+
     internal void State(IJournalRecorder journal)
     {
         var d = journal.Diagnostics;

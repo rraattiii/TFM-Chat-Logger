@@ -172,13 +172,13 @@ public partial class App : System.Windows.Application
         _gameplayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         var baselineClock = System.Diagnostics.Stopwatch.StartNew();
         gameplay.Sample();
-        _gameplayTimer.Tick += (_, _) =>
+        _gameplayTimer.Tick += async (_, _) =>
         {
             gameplay.Sample();
-            if (gameplay.Armed && !gameplay.CaptureAllowed)
+            if (gameplay.Approval.TakeExpiration())
             {
-                _mainViewModel.RefreshLiveTest();
-                window.RequestExit();
+                gameplay.Expired();
+                await _mainViewModel.StopExpiredLiveTestAsync();
             }
             if (disarmedBaseline && baselineClock.Elapsed >= TimeSpan.FromSeconds(35)) window.RequestExit();
         };

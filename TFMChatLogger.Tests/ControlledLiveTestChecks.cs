@@ -64,6 +64,11 @@ public static partial class Program
         vm.AuthorizeLiveTest();
         Check(!approval.CaptureAllowed && !vm.CanPause && vm.CompactRecordingStatus == "Live test expired",
             "The permit expires without allowing a second approval in the same run");
+        Check(approval.TakeExpiration() && !approval.TakeExpiration() && !approval.CaptureAllowed &&
+            vm.LiveTestHelpVisibility == Visibility.Visible && vm.LiveTestWindowTitle.Contains("Expired"),
+            "An elapsed approval produces a single expiry transition with a visible explanation");
+        clock.Now -= TimeSpan.FromMinutes(1);
+        Check(!approval.CaptureAllowed && !approval.TakeExpiration(), "Moving the clock back cannot reactivate an expired test");
         vm.ConfigureLiveTest(new ControlledGameplayApproval(() => { }, timeProvider: clock));
         Check(vm.IsLiveTestBlocked && vm.CompactRecordingStatus == "Capture disarmed" &&
             settings.Value.RecordingEnabled && !vm.CanPause, "Reopening with saved preferences requires a new explicit live-test approval");

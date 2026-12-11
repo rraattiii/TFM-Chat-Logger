@@ -80,7 +80,7 @@
                 </StackPanel>
             </DockPanel>
             <TextBlock Text="{Binding RecordingStatus, Mode=OneWay}" TextWrapping="Wrap"
-                       Visibility="{Binding StartLiveTestVisibility}" Margin="16,0,16,8"/>
+                       Visibility="{Binding LiveTestHelpVisibility}" Margin="16,0,16,8"/>
           </StackPanel>
         </Border>
 

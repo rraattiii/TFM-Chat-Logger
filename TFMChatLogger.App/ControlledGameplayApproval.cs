@@ -7,9 +7,13 @@ internal sealed class ControlledGameplayApproval(Action verifyStart, DateTimeOff
     private readonly object _gate = new();
     private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
     private long _expiryTicks = initialExpiry?.UtcTicks ?? 0;
+    private int _expiryHandled;
 
     internal bool Armed => Interlocked.Read(ref _expiryTicks) != 0;
-    internal bool CaptureAllowed => _clock.GetUtcNow().UtcTicks < Interlocked.Read(ref _expiryTicks);
+    internal bool CaptureAllowed => _clock.GetUtcNow().UtcTicks < Interlocked.Read(ref _expiryTicks) &&
+        Volatile.Read(ref _expiryHandled) == 0;
+
+    internal bool TakeExpiration() => Armed && !CaptureAllowed && Interlocked.Exchange(ref _expiryHandled, 1) == 0;
 
     internal void Authorize(Action enableJournal)
     {

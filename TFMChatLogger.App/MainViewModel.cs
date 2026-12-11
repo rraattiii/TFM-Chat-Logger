@@ -85,12 +85,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool IsCaptureActive => _recording.Active;
     public bool IsLiveTestBlocked => _liveTest is { CaptureAllowed: false };
     public Visibility StartLiveTestVisibility => _liveTest is { Armed: false } ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LiveTestHelpVisibility => IsLiveTestBlocked ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PauseActionVisibility => IsLiveTestBlocked ? Visibility.Collapsed : Visibility.Visible;
     public bool CanStartLiveTest => _liveTest is { Armed: false } && _state.HasAcceptedConsent &&
         !_state.IsPaused && _restriction is null && _monitor.IsGameRunning;
-    public string LiveTestWindowTitle => _liveTest is null ? "" : IsLiveTestBlocked
-        ? "TFM Chat Logger · Gameplay Capture Disarmed"
-        : "TFM Chat Logger · Controlled Gameplay";
+    public string LiveTestWindowTitle => _liveTest switch
+    {
+        null => "",
+        { CaptureAllowed: true } => "TFM Chat Logger · Controlled Gameplay",
+        { Armed: true } => "TFM Chat Logger · Live Test Expired",
+        _ => "TFM Chat Logger · Gameplay Capture Disarmed"
+    };
 
     internal void ConfigureLiveTest(ControlledGameplayApproval approval)
     {
@@ -113,6 +118,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 RecordingEnabled = true
             }));
             JournalError = "";
+            UpdateGameSession(_monitor.IsGameRunning);
             RefreshLiveTest();
         }
         catch (Exception ex) { JournalError = ex.Message; }
@@ -122,10 +128,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         NotifyPauseState();
         Changed(nameof(StartLiveTestVisibility));
+        Changed(nameof(LiveTestHelpVisibility));
         Changed(nameof(PauseActionVisibility));
         Changed(nameof(LiveTestWindowTitle));
         Changed(nameof(LastCaptureStatus));
         NotifyLatestChatAction();
+    }
+
+    internal async Task StopExpiredLiveTestAsync()
+    {
+        RefreshLiveTest();
+        try
+        {
+            await _journal.StopAsync();
+            if (StopDiagnosticAsync is not null) await StopDiagnosticAsync();
+            await _recognition.StopAsync();
+        }
+        catch (Exception ex) { ShowError("Live test expired while stopping capture. " + ex.Message); }
+        finally { UpdateGameSession(_monitor.IsGameRunning); }
     }
 
     private readonly record struct RecordingDisplay(string Label, string Detail, bool Active = false);
@@ -463,9 +483,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             lock (_sessionGate)
             {
-                if (running && _settings.Load() is { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true, IsPaused: false })
+                var state = _settings.Load();
+                if (running && !IsLiveTestBlocked && state is { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true, IsPaused: false })
                     _sessions.StartSession();
-                else if (!running || _settings.Load() is not { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true })
+                else if (!running || IsLiveTestBlocked || state is not { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true })
                     _sessions.EndSession();
             }
         }

@@ -76,7 +76,7 @@
         </Grid>
 
         <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                Margin="11,0,11,5" Padding="8,4" Visibility="{Binding StartLiveTestVisibility}">
+                Margin="11,0,11,5" Padding="8,4" Visibility="{Binding LiveTestHelpVisibility}">
             <TextBlock Text="{Binding RecordingStatus, Mode=OneWay}" TextWrapping="Wrap"/>
         </Border>
 

@@ -8,7 +8,7 @@ The earlier gameplay run was disarmed. Its metadata trace contained no approval 
 2. Enter a private Transformice room on your account and use fictional chat. Accept visible-chat capture consent in the logger if prompted.
 3. Click **Start live test** and confirm the separate local journal authorization. Return to Transformice with the chat open. The logger shows **Live test authorized** while waiting for the foreground game, then **Recording** when recording starts.
 
-The button grants up to 12 minutes of approval in the current process. Closing the logger ends that approval. The app preserves the verified-game-window restriction, normal capture mode, Pause, channel settings and disposable journal. The tray and main interface show **Capture disarmed** before approval. Pause is hidden until the test is authorized.
+The button grants up to 12 minutes of approval in the current process. After expiry, capture stops and the tray and journal remain available with a **Live test expired** status. To run another test, choose **Exit** in the tray, reopen the logger, and explicitly authorize the new run. Closing the main window keeps the logger in the tray. The app preserves the verified-game-window restriction, normal capture mode, Pause, channel settings and disposable journal. The tray and main interface show **Capture disarmed** before approval. Pause is hidden while the test is disarmed or expired.
 
 The in-app flow requires no command line, approval file, or helper script. The legacy controlled-launch path still rejects a launch without a valid one-use permit. OCR and viewport tracking are unchanged.
 
