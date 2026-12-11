@@ -24,7 +24,7 @@ dotnet build TFMChatLogger.slnx -c Release --no-restore
 dotnet run --project TFMChatLogger.Tests -c Release --no-build
 ```
 
-`eng/Prepare-OcrPackage.ps1` prepares the pinned OCR package. `eng/Build-PrivateRc.ps1 -ReleaseVersion 1.0.0` builds the Windows x64 installer privately. Review builds and test fixtures use disposable journals. Keep actual journals, game screenshots, OCR output, user settings, and release binaries outside Git. The documentation screenshots use fictional messages. [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
+`eng/Build-OcrNative.ps1` builds the PNG-only OCR worker from pinned sources. `eng/Build-PrivateRc.ps1 -ReleaseVersion 1.0.0 -NativeOcrBuild <path>` verifies and packages that worker in the Windows x64 installer. Review builds and test fixtures use disposable journals. Keep actual journals, game screenshots, OCR output, user settings, and release binaries outside Git. [Native build and source bundle](eng/OCR_SOURCE.md) · [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
 
 Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
 

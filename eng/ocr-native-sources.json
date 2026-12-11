@@ -1,0 +1,26 @@
+{
+  "tesseract-5.5.5.tar.gz": {
+    "url": "https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.5.tar.gz",
+    "sha256": "b02cf6f37cfc95be5bf7e4b2d39e51997b1ac41f7beb4e2bd16777bb67561c79"
+  },
+  "leptonica-1.87.0.tar.gz": {
+    "url": "https://github.com/DanBloomberg/leptonica/archive/refs/tags/1.87.0.tar.gz",
+    "sha256": "fa2b40c5caea96d1bb93a97486262aed8731b69ce25a84a6bf5d25323e33f631"
+  },
+  "leptonica-c493a77.patch": {
+    "url": "https://github.com/DanBloomberg/leptonica/commit/c493a776e6bc6cfb1d8d15152a0b74f3d15b33fd.patch",
+    "sha256": "3c7b28e8019adeb4377ba5d4e1d9106a25ccd39270bca2210e28ba8021069bf5"
+  },
+  "libpng-1.6.59.tar.gz": {
+    "url": "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz",
+    "sha256": "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5"
+  },
+  "zlib-1.4.tar.gz": {
+    "url": "https://github.com/madler/zlib/archive/refs/tags/v1.4.tar.gz",
+    "sha256": "4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa"
+  },
+  "eng.pkg.tar.zst": {
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tesseract-data-eng-4.1.0-3-any.pkg.tar.zst",
+    "sha256": "543111e842aeebe248839902945b3883f9bf79b58787a1696d6ac211c13f7029"
+  }
+}

@@ -63,6 +63,9 @@ Source: "{#PackageDir}\RELEASE_NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{userprograms}\{#ProductName}"; Filename: "{app}\TFMChatLogger.App.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\TFMChatLogger.App.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[InstallDelete]
+#include "LegacyOcrCleanup.iss"
+
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';

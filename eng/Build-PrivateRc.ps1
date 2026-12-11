@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)][string]$Iscc,
-    [Parameter(Mandatory)][string]$ArchiveCache,
+    [Parameter(Mandatory)][string]$NativeOcrBuild,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Dotnet = 'dotnet',
     [ValidatePattern('^\d+\.\d+\.\d+(-rc\.\d+)?$')][string]$ReleaseVersion = '1.0.0-rc.2'
@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $repo = Split-Path -Parent $PSScriptRoot
 $output = [IO.Path]::GetFullPath($OutputDirectory)
-$archivePath = [IO.Path]::GetFullPath($ArchiveCache)
+$ocrBuild = (Resolve-Path -LiteralPath $NativeOcrBuild).Path
 $compiler = (Get-Command $Iscc -CommandType Application).Source
 if (Test-Path -LiteralPath $output) { throw 'Choose a new release output directory.' }
 $stage = Join-Path $output 'app'
@@ -23,7 +23,7 @@ Push-Location $repo
 try {
     & $Dotnet restore TFMChatLogger.App -r win-x64 --locked-mode -p:SelfContained=true -p:PublishSingleFile=true -p:WoodenInterface=true "-p:ArtifactsPath=$build"
     & $Dotnet publish TFMChatLogger.App -c Release -r win-x64 --self-contained --no-restore --output $stage --artifacts-path $build -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:WoodenInterface=true "-p:InformationalVersion=$ReleaseVersion"
-    & (Join-Path $PSScriptRoot 'Prepare-OcrPackage.ps1') -Destination (Join-Path $stage 'ocr') -ArchiveCache $archivePath
+    & (Join-Path $PSScriptRoot 'Prepare-OcrPackage.ps1') -Destination (Join-Path $stage 'ocr') -NativeOcrBuild $ocrBuild
 
     New-Item -ItemType Directory -Path $notices | Out-Null
     if ($ReleaseVersion -like '*-rc.*') {
@@ -31,18 +31,16 @@ try {
     } else {
         Copy-Item -LiteralPath 'INSTALL.md','PRIVACY.md','RELEASE_NOTES.md' -Destination $stage
     }
-    Copy-Item -LiteralPath 'VisualReview/CREDITS_AND_ASSETS.md','eng/THIRD_PARTY_RUNTIME.md','eng/ocr-files.json','eng/ocr-sources.json' -Destination $notices
-    Copy-Item -LiteralPath 'eng/licenses' -Destination (Join-Path $notices 'Supplemental') -Recurse
+    Copy-Item -LiteralPath 'VisualReview/CREDITS_AND_ASSETS.md','eng/THIRD_PARTY_RUNTIME.md','eng/ocr-files.json','eng/ocr-native-sources.json','eng/ocr-toolchain.json','eng/OCR_SOURCE.md' -Destination $notices
+    Copy-Item -LiteralPath 'eng/managed-notices' -Destination (Join-Path $notices 'Managed') -Recurse
     Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $compiler) 'license.txt') -Destination (Join-Path $notices 'Inno-Setup-LICENSE.txt')
 
-    $packages = Get-Content -Raw -LiteralPath 'eng/ocr-sources.json' | ConvertFrom-Json -AsHashtable
-    foreach ($package in $packages.GetEnumerator()) {
-        $archive = Join-Path $archivePath ([IO.Path]::GetFileName(([Uri]$package.Value.url).AbsolutePath))
-        $destination = Join-Path $notices ('OCR/' + $package.Key)
-        New-Item -ItemType Directory -Path $destination | Out-Null
-        $entries = @(tar.exe -tf $archive | Where-Object { $_ -match '^ucrt64/share/licenses/[\w.+-]+/[\w.+-]+$' })
-        tar.exe -xf $archive -C $destination '.PKGINFO' '.BUILDINFO' @entries
+    $nativeNotices = Join-Path $notices 'Native-OCR'
+    New-Item -ItemType Directory -Path $nativeNotices | Out-Null
+    foreach ($name in 'Tesseract-and-English-model-Apache-2.0.txt','Tesseract-AUTHORS.txt','Leptonica-BSD-2-Clause.txt','libpng-LICENSE.txt','zlib-LICENSE.txt') {
+        Copy-Item -LiteralPath (Join-Path (Join-Path $ocrBuild 'notices') $name) -Destination $nativeNotices
     }
+    Copy-Item -LiteralPath (Join-Path $ocrBuild 'notices/Toolchain') -Destination $nativeNotices -Recurse
 
     $nuget = (& $Dotnet nuget locals global-packages --list) -replace '^global-packages: ', ''
     $runtimePackages = @(

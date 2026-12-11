@@ -74,8 +74,9 @@ $earlierSetup = Join-Path $evidence 'earlier-setup'
 $latestSetup = Join-Path $evidence 'latest-setup'
 New-Item -ItemType Directory -Path $earlierPackage | Out-Null
 Copy-Item -LiteralPath $previous -Destination (Join-Path $earlierPackage 'TFMChatLogger.App.exe')
-Copy-Item -LiteralPath (Join-Path $package 'ocr'),(Join-Path $package 'Notices') -Destination $earlierPackage -Recurse
-Get-ChildItem -LiteralPath (Split-Path -Parent $previous) -File -Filter '*.md' | Copy-Item -Destination $earlierPackage
+$previousPackage = Split-Path -Parent $previous
+Copy-Item -LiteralPath (Join-Path $previousPackage 'ocr'),(Join-Path $previousPackage 'Notices') -Destination $earlierPackage -Recurse
+Get-ChildItem -LiteralPath $previousPackage -File -Filter '*.md' | Copy-Item -Destination $earlierPackage
 $recipe = Join-Path $PSScriptRoot 'TFMChatLogger.iss'
 & $compiler /Q /DSetupQa "/DReleaseVersion=$PreviousVersion" "/DPackageDir=$earlierPackage" "/DSetupOutput=$earlierSetup" $recipe
 & $compiler /Q /DSetupQa "/DReleaseVersion=$ReleaseVersion" "/DPackageDir=$package" "/DSetupOutput=$latestSetup" $recipe
@@ -100,7 +101,8 @@ try {
         $installedHash = (Get-FileHash -LiteralPath (Join-Path (Join-Path $installed 'ocr') $component.Key)).Hash
         if ($installedHash -ne $component.Value) { throw "Unexpected installed OCR file $($component.Key)." }
     }
-    Check ($manifest.Count -eq 42) 'All 42 installed OCR components match the pinned manifest.'
+    $installedOcr = Get-ChildItem -LiteralPath (Join-Path $installed 'ocr') -File -Recurse
+    Check (@($installedOcr).Count -eq $manifest.Count) 'The installed OCR directory matches the pinned manifest without obsolete libraries.'
 
     $shell = New-Object -ComObject WScript.Shell
     foreach ($shortcut in @($startMenu, $desktop)) {
