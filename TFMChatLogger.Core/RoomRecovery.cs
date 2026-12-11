@@ -20,6 +20,7 @@ internal sealed class RoomRecovery(IRoomRecoveryStore store, long previousLiveId
     private long _anchorFloor = previousLiveId;
     private long _deletionBoundary;
     private bool _continuityInterrupted;
+    internal bool CanJoinHeldInterval => !_continuityInterrupted;
 
     private sealed record Evidence(byte[] CropHash, ParsedChatMessage[] Rows);
 
@@ -30,17 +31,21 @@ internal sealed class RoomRecovery(IRoomRecoveryStore store, long previousLiveId
     }
 
     internal int Observe(long sessionId, RecognitionDiagnostic diagnostic, IReadOnlyList<ParsedChatMessage> rows,
-        bool liveAppend, Func<bool> captureStillAllowed)
+        bool liveAppend, bool preserveEvidence, Func<bool> captureStillAllowed)
     {
-        var previous = _pending;
-        _pending = [];
         if (!diagnostic.RecognitionPerformed || diagnostic.Error is not null ||
             !diagnostic.CaptureAvailable || diagnostic.RoomRows is null || diagnostic.PreviewPng is not { Length: > 0 } crop)
+        {
+            if (!preserveEvidence) ResetEvidence();
             return 0;
+        }
 
         var hasRoomNotice = rows.Any(row => row.Status == ParsingStatus.SystemNotification &&
             ChatMessageParser.IsRoomEntryNotice(row.Message));
-        if (hasRoomNotice) _continuityInterrupted = true;
+        if (hasRoomNotice) ResetEvidence(interrupted: true);
+        if (!liveAppend && preserveEvidence) return 0;
+        var previous = _pending;
+        _pending = [];
         if (!liveAppend || !captureStillAllowed() || store.LoadRoomRecoveryWindow(sessionId) is not { } window)
             return 0;
         if (_continuityInterrupted)

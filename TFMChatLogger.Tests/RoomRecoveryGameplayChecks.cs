@@ -10,7 +10,7 @@ public static partial class Program
     private static async Task VerifyRoomRecoveryGameplayAsync()
     {
         var cases = new[] { 100, 250, 500, 1000 }.Select(interval => BurstCase(interval, dropout: true))
-            .Append(BurstCase(100, dropout: false)).Concat(BoundaryCases()).Append(RecoveryAcrossPause());
+            .Append(BurstCase(100, dropout: false)).Concat(BoundaryCases());
         foreach (var spec in cases)
         {
             using var folder = new RecoveryFixtureDirectory();
@@ -106,29 +106,129 @@ public static partial class Program
         storage.DeleteMessage(result.Messages[0].Id);
         Check(storage.SaveRoomRecoveryGap(gap, boundary, () => true) == 0 &&
             storage.GetAll().All(row => row.Message != line.Message), "deleting a recovered message prevents reinsertion");
+        await VerifyHistoryResumeRecoveryAsync();
 
         void AddAnchor(string body, DateTimeOffset time) =>
             storage.AddIfNew(new JournalMessage(0, active.Id, "Fiction", null, body, time, ChatChannel.Room, null,
                 ParsingStatus.Parsed, null, RecipientSource.Unknown, body));
     }
 
-    private static RecoveryCase RecoveryAcrossPause()
+    private static async Task VerifyHistoryResumeRecoveryAsync()
     {
-        RecoveryLine initial = new("Fiction", "initial marker");
-        RecoveryLine gate = new("North", "initial gate");
-        RecoveryLine left = new("Fiction", "before pause");
-        RecoveryLine gap = new("Mira", "during pause");
-        RecoveryLine right = new("North", "after pause");
-        RecoveryLine tail = new("Fiction", "after resume");
-        RecoveryLine end = new("North", "end after resume");
-        return new("A gap spanning Pause remains unsaved after Resume",
-            [new(0, [initial, gate], []),
-             new(750, [initial, gate, left], []),
-             new(1500, [initial, gate, left, gap], [], Paused: true),
-             new(2250, [initial, gate, left, gap, right], [3]),
-             new(3000, [initial, gate, left, gap, right, tail], []),
-             new(3750, [initial, gate, left, gap, right, tail, end], [])],
-            [left, right, tail, end], 0);
+        using var folder = new RecoveryFixtureDirectory();
+        using var db = new SqliteDatabase(folder.File("history.db"));
+        var settings = new SqliteSettingsStore(db);
+        var authorized = AuthorizedSettings();
+        settings.Save(authorized);
+        var journal = new SqliteJournalStore(db, enableRoomRecovery: true);
+        var sessions = new GameSessionService(new SqliteGameSessionStore(db));
+        sessions.StartSession();
+        var recognition = new JournalRecognitionFake();
+        var capture = new ResumeFixtureCapture();
+        var recorder = new JournalRecorder(settings, new JournalMonitor(), sessions, capture,
+            recognition, journal, roomRecoveryStore: journal);
+        int timeMs = 0;
+        await recorder.StartAsync();
+        try
+        {
+            RecoveryLine a = new("Fiction", "initial A"), b = new("North", "initial B"),
+                left = new("Fiction", "saved left"), gap = new("Mira", "OCR dropout"),
+                right = new("North", "saved right"), anchor = new("Fiction", "last trusted"),
+                repeat = new("North", "legitimate repeat"), incoming = new("Mira", "rapid neighbour"),
+                hidden = new("Mira", "private fixture", Private: true);
+            RecoveryLine[] trusted = [a, b, left, gap, right, anchor];
+            Emit([a, b]);
+            Emit([a, b, left, gap, right], [3]);
+            Emit(trusted);
+            Check(Saved(left, right, anchor), "the first eligible crop leaves a pending Room OCR gap");
+
+            RecoveryLine[] live = [..trusted, repeat, repeat, hidden, incoming];
+            Emit(live, [0, 1, 2, 3, 4, 5]); // The new tail has no OCR overlap on this read.
+            Check(recorder.NeedsLatestChat && recorder.Diagnostics.HistoryHoldKind == "Uncertain" &&
+                Saved(left, right, anchor), "OCR dropout creates a false hold without overwriting the trusted view");
+            recorder.ConfirmLatestChat();
+            Emit(live, captureTick: 1);
+            Check(recorder.IsResumingLatestChat && Saved(left, right, anchor),
+                "an earlier capture cannot satisfy manual Resume or corroborate a pending gap");
+            Emit(live, [0, 1, 2, 3, 4, 5]);
+            Check(recorder.IsResumingLatestChat && Saved(left, right, anchor),
+                "a readable but disjoint post-click frame cannot overwrite the last live viewport");
+            capture.Available = false;
+            Emit(live);
+            await WaitForOfflineAsync(() => !recognition.IsRecording && recorder.State == JournalRunState.WaitingForGame,
+                TimeSpan.FromSeconds(5));
+            Check(recorder.IsResumingLatestChat && Saved(left, right, anchor),
+                "foreground focus loss keeps Resume queued without accepting an ineligible crop");
+            capture.Available = true;
+            await recorder.StartAsync();
+            Emit(live);
+            Check(!recorder.NeedsLatestChat && !recorder.IsResumingLatestChat &&
+                Saved(left, gap, right, anchor, repeat, repeat, incoming),
+                "connected Resume saves the authorized burst, both repeats and the earlier gap in order");
+            Check(journal.GetAll().Single(row => row.Message == gap.Body).Recovery is not null,
+                "a pending recovery survives a transient hold and uses distinct corroborating images");
+
+            RecoveryLine historical = new("Mira", "older archive");
+            Emit([historical, ..live]);
+            Check(recorder.Diagnostics.HistoryHoldKind == "ReverseScroll", "matching old rows moving down prove genuine scrolling");
+            recorder.ConfirmLatestChat();
+            Emit([historical, ..live], [5]);
+            Check(recorder.NeedsLatestChat && recorder.IsResumingLatestChat &&
+                Saved(left, gap, right, anchor, repeat, repeat, incoming), "Resume cannot make a still-scrolled frame live");
+            RecoveryLine browsing = new("Fiction", "from during browsing"), later = new("North", "after returning live");
+            RecoveryLine[] returned = [..live, browsing];
+            Emit(returned);
+            Check(!recorder.IsResumingLatestChat && !recorder.NeedsLatestChat &&
+                Saved(left, gap, right, anchor, repeat, repeat, incoming),
+                "a linked return from genuine scrolling establishes a baseline without backfilling");
+            Emit([..returned, later]);
+            Check(Saved(left, gap, right, anchor, repeat, repeat, incoming, later), "normal recording resumes after real scrolling");
+
+            RecoveryLine paused = new("Mira", "during deliberate pause"), afterPause = new("North", "after pause");
+            settings.Save(authorized with { IsPaused = true });
+            await recorder.StopAsync();
+            settings.Save(authorized);
+            await recorder.StartAsync();
+            RecoveryLine[] afterPauseBaseline = [..returned, later, paused];
+            Emit(afterPauseBaseline);
+            Emit([..afterPauseBaseline, afterPause]);
+            Check(Saved(left, gap, right, anchor, repeat, repeat, incoming, later, afterPause),
+                "a new baseline after deliberate Pause prevents replay even with convincing old anchors");
+
+            RecoveryLine revoked = new("Fiction", "during withdrawn consent"), final = new("North", "after renewal");
+            settings.Save(authorized with { HasAcceptedConsent = false, CaptureConsentWithdrawn = true });
+            Emit([..afterPauseBaseline, afterPause, revoked]);
+            settings.Save(authorized);
+            Emit([..afterPauseBaseline, afterPause, revoked]);
+            Emit([..afterPauseBaseline, afterPause, revoked, final]);
+            Check(Saved(left, gap, right, anchor, repeat, repeat, incoming, later, afterPause, final),
+                "withdrawn consent invalidates live continuity and never backfills the unapproved period");
+
+            await recorder.StopAsync();
+            await recorder.StartAsync();
+            RecoveryLine noticeA = new("", "Cheese result for the round"),
+                noticeB = new("", "Shaman announcement for the room"), next = new("Fiction", "after repeated notices");
+            Emit([noticeA, noticeB, a, b]);
+            Emit([a, b, noticeA, noticeB, next]);
+            Check(!recorder.NeedsLatestChat && Saved(left, gap, right, anchor, repeat, repeat, incoming, later, afterPause, final, next),
+                "recurring notices do not turn supported forward player motion into a false reverse-scroll hold");
+        }
+        finally { await recorder.StopAsync(); }
+
+        void Emit(RecoveryLine[] rows, int[]? omitted = null, long? captureTick = null)
+        {
+            timeMs += 750;
+            var diagnostic = Diagnostic(new(timeMs, rows, omitted ?? []));
+            var text = string.Join('\n', diagnostic.Text.Split('\n').Select(line =>
+                line.StartsWith("[] ", StringComparison.Ordinal) ? line[3..] : line));
+            recognition.Emit(diagnostic with
+            {
+                Text = text,
+                CaptureStartTick = captureTick ?? System.Diagnostics.Stopwatch.GetTimestamp()
+            });
+        }
+        bool Saved(params RecoveryLine[] expected) => journal.GetAll().Select(row => row.Message)
+            .SequenceEqual(expected.Select(row => row.Body));
     }
 
     private sealed class RecoveryFixtureDirectory : IDisposable

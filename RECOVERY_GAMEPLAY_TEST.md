@@ -1,6 +1,6 @@
 # Room recovery controlled gameplay build
 
-Use the Windows x64 executable in `release/recovery-gameplay/TFMChatLogger.App.exe` with its adjacent `ocr` folder. Double-click the executable. It opens disarmed and creates a disposable journal and a local measurement trace in `release/recovery-gameplay/gameplay-evidence/run-*/`. Each launch uses a new journal.
+Use the Windows x64 executable in `release/recovery-history-resume/TFMChatLogger.App.exe` with its adjacent `ocr` folder. Double-click the executable. It opens disarmed and creates a disposable journal and a local measurement trace in `release/recovery-history-resume/gameplay-evidence/run-*/`. Each launch uses a new journal.
 
 ## What the build tests
 
@@ -34,4 +34,15 @@ Compare the ordered occurrences of the confirmed messages with the disposable jo
 
 The Release build completed with zero warnings and errors. The existing harness passed 399 assertions and the integrated recovery run passed 115. The integrated replay uses synthetic, positioned OCR output with scripted dropouts and the real recorder and SQLite storage. The four burst timings (100, 250, 500 and 1,000 ms) improved from 24/32 to 32/32 saved occurrences. The clean sequence remained at 8/8. Across the burst and boundary cases the checks found nine recovered occurrences and no unauthorized, false or duplicate saves. The harness also exercises timestamp estimates, consent checks at write time, deletion, restart and TXT/CSV/JSON ordering.
 
-The published runtime probe and disarmed start verify packaging and the authorization gate. Live recording completeness, duplicate rate and CPU/RAM with capture enabled remain unmeasured until the controlled session. The feature stays on the experimental branch until live verification succeeds.
+The original recovery package passed the runtime and disarmed-start probes. The corrected package also passed its runtime probe and rejected a legacy capture request without approval. Live completeness, duplicate rate and CPU/RAM for the corrected build remain unmeasured. The feature stays on the experimental branch until live verification succeeds.
+
+## History Resume correction
+
+The recorded live trace shows a hold at nine saved messages, successful OCR while held, and a transition to Recording with the journal still at nine. That trace did not record the hold classification or message text. Code review found that the first readable post-click frame replaced the last trusted viewport before testing for a live append. Recovery also discarded pending evidence on every non-append frame, including during the hold.
+
+- Resume now retains the last trusted viewport through inconclusive reads and a foreground worker restart. For an uncertain hold, two matching, positioned Room rows, including the latest previously matched Room anchor, must agree on displacement before a post-click tail can be saved. The tail is restricted to verified Room rows beyond the prior chat edge. Previously observed interior gaps still require the independent two-crop recovery check.
+- Repeating system notices no longer count as proof of reverse scrolling. Actual reverse-scroll evidence blocks catch-up. After a linked return, Resume establishes a baseline without saving entries from the period spent browsing.
+- Deliberate Pause and consent withdrawal break the anchor chain. If the trusted anchors have scrolled completely out of view, use the ordinary Pause and Resume controls at the newest chat position to establish a fresh baseline. Unproven entries remain unsaved.
+- The local trace now includes the hold classification without including usernames or message text.
+
+The corrected Release build completed with zero warnings and errors. It passed 399 existing assertions and 124 integrated recovery assertions. The fictional replay covers lost OCR overlap, a disjoint post-click frame, foreground focus loss, repeated notices, genuine backscroll, a rapid burst with identical submissions, and the Pause and consent boundaries. Live verification of this correction is pending.
