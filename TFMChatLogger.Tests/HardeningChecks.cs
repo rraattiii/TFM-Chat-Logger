@@ -150,10 +150,9 @@ public static partial class Program
             Check(sessions.CurrentSession is null, "game startup does not persist a session before capture and journal consent");
             vm.ConsentChecked = true;
             vm.AcceptConsentCommand.Execute(null);
-            Check(settings.Load().CaptureConsentAt.HasValue && sessions.CurrentSession is null,
-                "capture-only consent is versioned and leaves game-session collection off");
-            vm.JournalConsent = true;
-            vm.RecordingEnabled = true;
+            Check(settings.Load() is
+                { CaptureConsentAt: not null, JournalConsentAt: not null, RecordPrivate: false, PrivateConsentAt: null } &&
+                sessions.CurrentSession is not null, "first-run consent records capture and journal provenance without opting in to private saving");
             vm.RecordPrivate = true;
             Check(settings.Load() is { JournalConsentAt: not null, RecordPrivate: true, PrivateConsentAt: not null } &&
                 sessions.CurrentSession is not null, "a new explicit choice records journal/private provenance and enables sessions");

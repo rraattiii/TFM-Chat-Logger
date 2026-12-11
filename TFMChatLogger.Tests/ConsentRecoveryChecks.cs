@@ -22,7 +22,6 @@ public static partial class Program
             using (var db = new SqliteDatabase(path))
             {
                 var settings = new SqliteSettingsStore(db);
-                settings.Save(new AppSettings(Region: new ChatRegion(0, 0, .5, .5), RecordingRegionConfirmed: true));
                 var (window, controller, journal) = CreateConsentWindow(db, settings);
                 window.Show();
                 window.UpdateLayout();
@@ -30,20 +29,65 @@ public static partial class Program
                     ((CheckBox)window.FindName("CaptureConsentCheck")).IsVisible &&
                     !((Button)window.FindName("ContinueConsentButton")).IsEnabled,
                     "first launch still requires explicit capture consent");
+                var model = (MainViewModel)window.DataContext;
+                var agreement = (System.Windows.Controls.TextBlock)((CheckBox)window.FindName("CaptureConsentCheck")).Content;
+                PumpDispatcher(controller.CheckOnceAsync());
+                Check(model.ConsentDescription.Contains("automatically saves") && model.ConsentDescription.Contains("behind other windows") &&
+                    agreement.Text.Contains("background") && journal.Starts == 0,
+                    "first-run consent describes automatic saving and background capture before recording can start");
                 SetChecked(window, "CaptureConsentCheck");
                 PumpDispatcher(InvokeConsentButtonAsync(window, "ContinueConsentButton"));
+                PumpDispatcher(controller.CheckOnceAsync());
+                Check(journal.IsRecording && journal.Starts == 1 && settings.Load() is
+                    {
+                        HasAcceptedConsent: true, CaptureConsentAt: not null, JournalConsent: true, JournalConsentAt: not null,
+                        RecordingEnabled: true, RecordInBackground: true, RecordPrivate: false, PrivateConsentAt: null
+                    }, "affirmative first-run consent enables automatic background recording and leaves private saving off");
+                PumpDispatcher(journal.StopAsync());
+                window.Hide();
+            }
+
+            using (var db = new SqliteDatabase(path))
+            {
+                var settings = new SqliteSettingsStore(db);
+                var (window, controller, journal) = CreateConsentWindow(db, settings);
+                if (AppLaunchPolicy.ShouldOpenWindow(["--tray"])) window.Show();
+                PumpDispatcher(controller.CheckOnceAsync());
+                Check(!window.IsVisible && window.IsTrayVisible && journal.IsRecording && settings.Load() is
+                    { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true, RecordInBackground: true, RecordPrivate: false },
+                    "reopening the same journal in the tray starts with the persisted approvals and defaults");
+                window.ShowFromExternal();
                 PumpDispatcher(InvokeConsentButtonAsync(window, "SettingsNav"));
-                SetChecked(window, "JournalConsentCheck");
+                ((MainViewModel)window.DataContext).RecordInBackground = false;
+                ((MainViewModel)window.DataContext).RecordingEnabled = false;
+                PumpDispatcher(controller.CheckOnceAsync());
+                Check(!journal.IsRecording, "turning off automatic recording stops the recorder");
+                ((MainViewModel)window.DataContext).TogglePauseCommand.Execute(null);
+                window.Hide();
+            }
+
+            using (var db = new SqliteDatabase(path))
+            {
+                var settings = new SqliteSettingsStore(db);
+                var (window, controller, journal) = CreateConsentWindow(db, settings);
+                PumpDispatcher(controller.CheckOnceAsync());
+                Check(journal.Starts == 0 && settings.Load() is
+                    { HasAcceptedConsent: true, JournalConsent: true, IsPaused: true, RecordingEnabled: false, RecordInBackground: false },
+                    "restart respects Pause and both disabled options while retaining the existing authorization");
+                window.ShowFromExternal();
+                PumpDispatcher(InvokeConsentButtonAsync(window, "SettingsNav"));
+                ((MainViewModel)window.DataContext).TogglePauseCommand.Execute(null);
                 SetChecked(window, "AutomaticRecordingCheck");
                 PumpDispatcher(controller.CheckOnceAsync());
-                Check(journal.IsRecording && journal.Starts == 1, "all initial authorizations enable recording");
+                Check(journal.IsRecording && journal.Starts == 1 && !settings.Load().RecordInBackground,
+                    "explicitly enabling automatic recording keeps background capture off");
 
                 PumpDispatcher(InvokeConsentButtonAsync(window, "CaptureConsentButton"));
                 PumpDispatcher(controller.CheckOnceAsync());
                 Check(!journal.IsRecording && journal.Starts == 1 && settings.Load() is
                     {
                         HasAcceptedConsent: false, CaptureConsentAt: null, CaptureConsentWithdrawn: true,
-                        JournalConsent: false, JournalConsentAt: null, RecordingEnabled: false, RecordPrivate: false,
+                        JournalConsent: false, JournalConsentAt: null, RecordingEnabled: false, RecordInBackground: false, RecordPrivate: false,
                         PrivateConsentAt: null
                     }, "withdrawal stops recording and clears the persisted authorizations");
                 Check((string)((Button)window.FindName("CaptureConsentButton")).Content == "Allow capture" &&
@@ -81,8 +125,8 @@ public static partial class Program
                 Check(journal.Starts == 0 && settings.Load() is
                     {
                         HasAcceptedConsent: true, CaptureConsentAt: not null, CaptureConsentWithdrawn: false,
-                        JournalConsent: false, RecordingEnabled: false, RecordPrivate: false
-                    }, "renewing capture consent alone leaves journal and private saving off");
+                        JournalConsent: false, RecordingEnabled: false, RecordInBackground: false, RecordPrivate: false
+                    }, "renewing capture consent alone leaves both recording options and private saving off");
                 SetChecked(window, "JournalConsentCheck");
                 PumpDispatcher(controller.CheckOnceAsync());
                 Check(journal.Starts == 0, "renewing journal permission alone leaves automatic recording off");
@@ -107,7 +151,7 @@ public static partial class Program
         var store = new SqliteJournalStore(db);
         var sessions = new GameSessionService(new SqliteGameSessionStore(db));
         var monitor = new FakeMonitor();
-        var capture = new FakeCapture();
+        var capture = new PositionedCapture();
         var recognition = new FakeRecognition();
         var journal = new AutoJournalFake();
         var browser = new ConversationBrowserViewModel(store);

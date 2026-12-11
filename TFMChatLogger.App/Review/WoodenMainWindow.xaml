@@ -497,9 +497,9 @@
                   BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
             <StackPanel Margin="26">
                 <TextBlock Text="Allow chat capture?" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                <TextBlock Text="TFM Chat Logger examines an in-memory image of the active Transformice window to find the visible message list. Local OCR may read private messages visible in that list. Chat and game session times are saved only when you separately enable journal recording." TextWrapping="Wrap" LineHeight="21"/>
+                <TextBlock Text="{Binding ConsentDescription, Mode=OneWay}" TextWrapping="Wrap" LineHeight="21"/>
                 <CheckBox x:Name="CaptureConsentCheck" IsChecked="{Binding ConsentChecked, Mode=TwoWay}" Margin="0,16,0,10">
-                    <TextBlock Text="I consent to visible chat capture and local OCR." TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding ConsentAgreement, Mode=OneWay}" TextWrapping="Wrap"/>
                 </CheckBox>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="ContinueConsentButton" Content="Continue" Command="{Binding AcceptConsentCommand}" IsEnabled="{Binding ConsentChecked}"

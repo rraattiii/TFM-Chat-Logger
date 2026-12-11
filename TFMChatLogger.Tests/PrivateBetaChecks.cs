@@ -18,7 +18,15 @@ public static partial class Program
         var path = Path.Combine(Path.GetTempPath(), $"tfm-private-beta-checks-{Guid.NewGuid():N}.db");
         using var db = new SqliteDatabase(path);
         var persisted = new SqliteSettingsStore(db);
-        Check(!persisted.Load().RecordInBackground, "existing and new settings default to foreground only");
+        Check(persisted.Load() is { HasAcceptedConsent: false, RecordingEnabled: false, RecordInBackground: false },
+            "a new database remains disarmed until first-run consent");
+        using (var command = db.Connection.CreateCommand())
+        {
+            command.CommandText = "INSERT INTO ApplicationSettings VALUES ('consent','True'), ('recording-enabled','False')";
+            command.ExecuteNonQuery();
+        }
+        Check(persisted.Load() is { HasAcceptedConsent: true, RecordingEnabled: false, RecordInBackground: false },
+            "an existing profile with no background preference retains foreground-only and disabled automatic recording");
         persisted.Save(AuthorizedSettings() with { RecordInBackground = true });
         Check(new SqliteSettingsStore(db).Load() is { RecordInBackground: true, RecordPrivate: false },
             "background preference survives reload and does not enable private recording");
@@ -115,8 +123,17 @@ public static partial class Program
             await Task.Delay(1200);
             Require("No capture before consent", frames == 0 && store.GetAll().Count == 0);
             Authorize();
+            if (approval is null)
+            {
+                Require("First-run acceptance defaults to automatic background recording",
+                    settings.Load() is { JournalConsent: true, RecordingEnabled: true, RecordInBackground: true, RecordPrivate: false });
+                vm.RecordInBackground = false;
+                await WaitForOfflineAsync(() => vm.CanChangeCaptureConsent && !recorder.IsRecording, TimeSpan.FromSeconds(5));
+            }
+            var beforeForegroundOnly = Volatile.Read(ref frames);
             await Task.Delay(1300);
-            Require("Foreground-only default suspends covered capture", !settings.Load().RecordInBackground && frames == 0);
+            Require("Foreground-only mode suspends covered capture",
+                !settings.Load().RecordInBackground && frames == beforeForegroundOnly);
 
             vm.RecordInBackground = true;
             if (approval is not null && shell is not null)
@@ -252,6 +269,7 @@ public static partial class Program
         {
             vm.ConsentChecked = true;
             vm.AcceptConsentCommand.Execute(null);
+            if (approval is null) return;
             vm.JournalConsent = true;
             vm.RecordingEnabled = true;
         }

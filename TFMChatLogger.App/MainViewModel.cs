@@ -101,6 +101,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _liveTest = approval;
         RefreshLiveTest();
+        NotifyConsentPrompt();
     }
 
     internal void AuthorizeLiveTest()
@@ -293,6 +294,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string CaptureConsentAction => _state.HasAcceptedConsent ? "Withdraw capture consent" : "Allow capture";
     public Visibility CancelConsentVisibility => _requestConsent ? Visibility.Visible : Visibility.Collapsed;
     public bool ConsentChecked { get => _consentChecked; set { _consentChecked = value; Changed(); } }
+    public string ConsentDescription => OffersRecordingDefaults(_state)
+        ? "TFM Chat Logger uses local OCR to read the visible Transformice message list. While the logger is running, " +
+          "it automatically saves chat and game session times on this PC, even when Transformice is behind other windows. " +
+          "Capture pauses when the game is minimized. Local OCR may read visible private messages. " +
+          "Saving them requires separate permission. You can change automatic and background recording in Settings."
+        : "TFM Chat Logger examines an in-memory image of the Transformice window to find the visible message list. " +
+          "Local OCR may read visible private messages. Chat and game session times are saved only when you separately allow journal recording.";
+    public string ConsentAgreement => OffersRecordingDefaults(_state)
+        ? "I allow visible chat capture, local OCR, and automatic local saving, including while Transformice is in the background."
+        : "I consent to visible chat capture and local OCR.";
+
+    private bool OffersRecordingDefaults(AppSettings settings) =>
+        _liveTest is null && !settings.CaptureConsentWithdrawn;
 
     public bool StartWithWindows { get => _state.StartWithWindows; set
     {
@@ -362,7 +376,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand AcceptConsentCommand => new RelayCommand(_ =>
     {
         if (!CanChangeCaptureConsent || !ConsentChecked || ConsentVisibility != Visibility.Visible) return;
-        Save(_settings.Load() with { HasAcceptedConsent = true, CaptureConsentAt = DateTimeOffset.UtcNow, CaptureConsentWithdrawn = false });
+        var settings = _settings.Load();
+        var acceptedAt = DateTimeOffset.UtcNow;
+        if (OffersRecordingDefaults(settings))
+        {
+            settings = settings with
+            {
+                JournalConsent = true, JournalConsentAt = acceptedAt, RecordingEnabled = true, RecordInBackground = true
+            };
+        }
+        Save(settings with { HasAcceptedConsent = true, CaptureConsentAt = acceptedAt, CaptureConsentWithdrawn = false });
         CloseConsentPrompt();
     });
     public ICommand CancelConsentCommand => new RelayCommand(_ =>
@@ -399,6 +422,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Changed(nameof(ConsentVisibility));
         Changed(nameof(CanUseMainInterface));
         Changed(nameof(CancelConsentVisibility));
+        Changed(nameof(ConsentDescription));
+        Changed(nameof(ConsentAgreement));
     }
 
     public ICommand TogglePauseCommand => new RelayCommand(_ => _ = TogglePauseAsync());
