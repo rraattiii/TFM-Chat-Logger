@@ -33,12 +33,15 @@
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <DefineConstants Condition="'$(ReviewBuild)' == 'true'">$(DefineConstants);UI_REVIEW_BUILD</DefineConstants>
     <DefineConstants Condition="'$(GameplayBuild)' == 'true'">$(DefineConstants);GAMEPLAY_VERIFICATION_BUILD</DefineConstants>
+    <DefineConstants Condition="'$(RecoveryGameplayBuild)' == 'true'">$(DefineConstants);ROOM_RECOVERY_GAMEPLAY</DefineConstants>
     <DefineConstants Condition="'$(PrivateBetaBuild)' == 'true'">$(DefineConstants);PRIVATE_BETA_BUILD</DefineConstants>
     <DefineConstants Condition="'$(WoodenReview)' == 'true'">$(DefineConstants);WOODEN_MAIN_REVIEW</DefineConstants>
     <DefineConstants Condition="'$(WoodenInterface)' == 'true'">$(DefineConstants);WOODEN_INTERFACE</DefineConstants>
     <DefineConstants Condition="'$(PatreonLinkEnabled)' == 'false'">$(DefineConstants);PATREON_LINK_DISABLED</DefineConstants>
   </PropertyGroup>
   <Target Name="CheckProfileBuild" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(RecoveryGameplayBuild)' == 'true' and '$(GameplayBuild)' != 'true'"
+           Text="Room recovery requires an isolated controlled gameplay build." />
     <Error Condition="'$(WoodenReview)' == 'true' and ('$(GameplayBuild)' == 'true' or '$(PrivateBetaBuild)' == 'true')"
            Text="The wooden approval build uses the offline sample profile." />
     <Error Condition="'$(ReviewBuild)' == 'true' and '$(GameplayBuild)' == 'true'"

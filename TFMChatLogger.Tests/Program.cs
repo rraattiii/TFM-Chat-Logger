@@ -33,6 +33,12 @@ public static partial class Program
     {
         try
         {
+            if (args is ["--recovery-gameplay-fixtures"])
+            {
+                await VerifyRoomRecoveryGameplayAsync();
+                Console.WriteLine($"PASS: {_passed} integrated room recovery assertions");
+                return 0;
+            }
             if (args is ["--automatic-recovery-fixtures", var recoveryOutput, ..] && args.Length is 2 or 3)
             {
                 await MeasureAutomaticRecoveryAsync(Path.GetFullPath(recoveryOutput), args.Length == 3 ? args[2] : null);

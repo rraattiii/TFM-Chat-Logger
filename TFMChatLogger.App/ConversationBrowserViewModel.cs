@@ -55,7 +55,8 @@ public sealed record MessageBubble(JournalMessage Record, bool ShowDate, string 
         ChatChannel.Whisper => "PRIVATE", ChatChannel.Room => "ROOM", ChatChannel.Tribe => "TRIBE", _ => "UNKNOWN"
     };
     public string SenderLabel => Record.DisplaySender ?? "Unknown sender";
-    public string TimeLabel => Record.ObservedAt.ToLocalTime().ToString("t");
+    public string TimeLabel => Record.Recovery is null ? Record.ObservedAt.ToLocalTime().ToString("t") :
+        Record.Recovery.EstimatedAt is { } estimate ? $"~{estimate.ToLocalTime():t}" : "Time unknown";
     public string Initials => JournalLabels.Initials(SenderLabel);
     public int AvatarColor => JournalLabels.ColorIndex(SenderLabel);
     public string ChannelDisplay => Record.Direction switch
@@ -64,7 +65,7 @@ public sealed record MessageBubble(JournalMessage Record, bool ShowDate, string 
         ChatDirection.Incoming => $"{ChannelLabel} · received",
         _ => ChannelLabel
     };
-    public string AccessibleLabel => $"{SenderLabel}, {TimeLabel}, {ChannelDisplay}. {Record.Message}. {StatusLabel}";
+    public string AccessibleLabel => $"{SenderLabel}, {Record.ObservedTimeLabel}, {ChannelDisplay}. {Record.Message}. {StatusLabel}";
     public string OriginalText => Record.OriginalRecognizedText ?? Record.Message;
     public string BookmarkLabel => Record.IsBookmarked ? "★ Bookmarked" : "☆ Bookmark";
 }
@@ -348,7 +349,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
             DateTime? lastDate = null;
             foreach (var record in result.Messages)
             {
-                var date = record.ObservedAt.ToLocalTime().Date;
+                var date = (record.Recovery?.AnchorObservedAt ?? record.ObservedAt).ToLocalTime().Date;
                 var showDate = lastDate != date;
                 page.Add(new(record, showDate, date.ToString("D")));
                 lastDate = date;
