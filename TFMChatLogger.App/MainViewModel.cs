@@ -461,7 +461,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         NotifyPauseState();
         try
         {
-            Save(update(_settings.Load()));
+            var restricted = update(_settings.Load());
+            Save(restricted);
+            if (restricted.IsPaused) _journal.IgnoreNextVisibleSnapshot();
             var diagnostic = stopDiagnostic && StopDiagnosticAsync is not null ? StopDiagnosticAsync() : Task.CompletedTask;
             await _journal.StopAsync();
             if (stopDiagnostic) await _recognition.StopAsync();

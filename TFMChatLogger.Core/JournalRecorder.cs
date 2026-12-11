@@ -122,12 +122,13 @@ public sealed class JournalRecorder : IJournalRecorder
                 throw new InvalidOperationException("Recording authorization or game visibility changed before capture started.");
 
             var run = startingRun = new Run(session.Id);
+            var ignoreVisibleSnapshot = Interlocked.Exchange(ref _ignoreNextSnapshot, 0) != 0;
+            run.RequireBaseline = requireBaseline || ignoreVisibleSnapshot;
             if (_capture is IAutomaticChatRegionCapture { HasViewportEvidence: true })
             {
-                if (_viewport?.SessionId != session.Id) _viewport = new ChatViewport(session.Id);
+                if (_viewport?.SessionId != session.Id || run.RequireBaseline) _viewport = new ChatViewport(session.Id);
                 run.Viewport = _viewport;
             }
-            run.RequireBaseline = requireBaseline || Volatile.Read(ref _ignoreNextSnapshot) != 0;
             run.Tracker.Seed(recent.Select(AsParsed).ToArray());
             run.Handler = (_, diagnostic) => OnDiagnostic(run, diagnostic);
             Volatile.Write(ref _run, run);

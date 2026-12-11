@@ -213,11 +213,13 @@ public static partial class Program
             vm.TogglePauseCommand.Execute(null);
             await WaitForOfflineAsync(() => vm.IsPaused && !recognition.IsRecording, TimeSpan.FromSeconds(5));
             var beforePause = Volatile.Read(ref frames);
-            Paint("PAUSE ONLY");
+            Paint("Anchor first", "Anchor second", "ALPHA hello", "BRAVO covered", "CHARLIE restored", "PAUSE ONLY");
             await Task.Delay(1300);
             Require("Pause drains background capture", vm.IsPaused && frames == beforePause && !Found("PAUSE ONLY"));
-            Paint("Anchor first", "Anchor second", "ALPHA hello", "BRAVO covered", "CHARLIE restored", "DELTA resumed");
             vm.TogglePauseCommand.Execute(null);
+            await WaitForOfflineAsync(() => recorder.Diagnostics.ParsedMessageCount > 0 &&
+                recorder.State == JournalRunState.Recording, TimeSpan.FromSeconds(9));
+            Paint("Anchor first", "Anchor second", "ALPHA hello", "BRAVO covered", "CHARLIE restored", "PAUSE ONLY", "DELTA resumed");
             await WaitForOfflineAsync(() => Found("DELTA resumed"), TimeSpan.FromSeconds(9));
             Require("Authorized background resume saves fresh chat", Found("DELTA resumed") && !Found("PAUSE ONLY"));
 

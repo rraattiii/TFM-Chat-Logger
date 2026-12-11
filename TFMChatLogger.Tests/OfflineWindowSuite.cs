@@ -30,6 +30,14 @@ public static partial class Program
             try
             {
                 var app = new Wpf.Application { ShutdownMode = Wpf.ShutdownMode.OnExplicitShutdown };
+                if (endurance)
+                {
+                    void LogLifecycle(string stage) => File.AppendAllText(Path.Combine(output, "lifecycle.log"),
+                        $"{DateTimeOffset.UtcNow:O} {stage}{Environment.NewLine}");
+                    app.SessionEnding += (_, args) => LogLifecycle($"session ending: {args.ReasonSessionEnding}");
+                    app.Dispatcher.ShutdownStarted += (_, _) => LogLifecycle("dispatcher shutdown started");
+                    app.Exit += (_, args) => LogLifecycle($"application exit: {args.ApplicationExitCode}");
+                }
                 foreach (var dictionary in new[] { "Dark", "Controls" })
                     app.Resources.MergedDictionaries.Add(new Wpf.ResourceDictionary
                     {
@@ -224,11 +232,13 @@ public static partial class Program
             await Task.Delay(1550);
             Report("Pause", main.IsPaused && capture.NativeFrames == beforePause && !Found("PAUSED ONLY"),
                 "Checked the interval after Pause acknowledgement.");
-            fixture.SetScene("[Room] [Fixture] DELTA resume");
             main.TogglePauseCommand.Execute(null);
+            await WaitForOfflineAsync(() => journal.Diagnostics.ParsedMessageCount > 0 &&
+                journal.State == JournalRunState.Recording, TimeSpan.FromSeconds(6));
+            fixture.SetScene("[Room] [Fixture] PAUSED ONLY", "[Room] [Fixture] DELTA resume");
             await WaitForOfflineAsync(() => Found("DELTA resume"), TimeSpan.FromSeconds(6));
             Report("Resume", Found("DELTA resume") && !Found("PAUSED ONLY"),
-                "A fresh post-resume line was tested after replacing the paused frame.");
+                "A fresh post-resume line saved while the visible paused-period baseline stayed out of the journal.");
 
             capture.BindFixture(null);
             fixture.Close();

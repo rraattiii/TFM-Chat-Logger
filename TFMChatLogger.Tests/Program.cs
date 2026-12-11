@@ -70,6 +70,24 @@ public static partial class Program
                 await MeasureSustainedFixtureAsync(Path.GetFullPath(sustainFolder), Path.GetFullPath(sustainOutput));
                 return 0;
             }
+            if (args is ["--qa-sustained", var qaOcr, var qaOutput, var duration] &&
+                int.TryParse(duration, out var seconds) && seconds is >= 60 and <= 86400)
+            {
+                await MeasureSustainedFixtureAsync(Path.GetFullPath(qaOcr), Path.GetFullPath(qaOutput), seconds);
+                return 0;
+            }
+            if (args is ["--qa-transitions", var qaTransitions])
+                return await RunQaTransitionsAsync(Path.GetFullPath(qaTransitions));
+            if (args is ["--qa-native-geometry", var qaGeometry])
+            {
+                await RunQaNativeGeometryAsync(Path.GetFullPath(qaGeometry));
+                return 0;
+            }
+            if (args is ["--qa-worker-termination", var workerOcr, var workerOutput])
+            {
+                await VerifyQaWorkerTerminationAsync(Path.GetFullPath(workerOcr), Path.GetFullPath(workerOutput));
+                return 0;
+            }
             if (args is ["--gameplay-endurance", var enduranceFolder, var enduranceOutput])
             {
                 await RunOfflineWindowSuiteAsync(Path.GetFullPath(enduranceFolder), Path.GetFullPath(enduranceOutput),
@@ -999,29 +1017,29 @@ public static partial class Program
                         "the sidebar link uses the exact Patreon destination and respects build configuration");
                     Check(shell.FindName("Inspector") is System.Windows.FrameworkElement { Visibility:System.Windows.Visibility.Collapsed },
                         "message inspector starts collapsed");
+                    var wooden = shell.TryFindResource("ReviewCheese") is not null;
+                    var darkBackground = wooden ? System.Windows.Media.Color.FromRgb(0x3a,0x2d,0x25) :
+                        System.Windows.Media.Color.FromRgb(0x16,0x1a,0x1e);
+                    var lightBackground = wooden ? darkBackground : System.Windows.Media.Colors.White;
+                    var supportingWindow = new JournalWindow(journalVm) { Owner = shell };
                     mainVm.UseLightTheme=true;
-                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var light } && light==System.Windows.Media.Colors.White && settings.Load().UseLightTheme,
-                        "light theme updates the running window and saves the preference");
+                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var light } && light==lightBackground &&
+                        supportingWindow.Background is System.Windows.Media.SolidColorBrush { Color:var supportingLight } &&
+                        supportingLight==System.Windows.Media.Colors.White && settings.Load().UseLightTheme,
+                        "light theme updates the supporting window and the main palette follows the selected build");
                     mainVm.UseLightTheme=false;
-                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var dark } && dark==System.Windows.Media.Color.FromRgb(0x16,0x1a,0x1e),
-                        "dark theme restores the running window's palette");
+                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var dark } && dark==darkBackground &&
+                        supportingWindow.Background is System.Windows.Media.SolidColorBrush { Color:var supportingDark } &&
+                        supportingDark==darkBackground, "dark theme restores the matching palettes");
+                    supportingWindow.Close();
                     ((System.Windows.Controls.Primitives.ToggleButton)shell.FindName("FiltersToggle")).IsChecked=true;
-                    shell.UpdateLayout();
-                    PumpDispatcher(Task.Delay(30));
+                    PumpDispatcher(shell.Dispatcher.InvokeAsync(shell.UpdateLayout,
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle).Task);
                     var picker=Descendants<System.Windows.Controls.DatePicker>(shell).First();
-                    picker.IsDropDownOpen=true;
-                    PumpDispatcher(Task.Delay(30));
-                    Check(picker.Template.FindName("PART_Popup",picker) is System.Windows.Controls.Primitives.Popup { IsOpen:true },
-                        "the themed date filter opens its calendar popup");
-                    picker.IsDropDownOpen=false;
-                    PumpDispatcher(Task.Delay(30));
+                    VerifyJournalFilterPopup(picker, open => picker.IsDropDownOpen = open, "date filter");
                     var channelFilter=Descendants<System.Windows.Controls.ComboBox>(shell).First();
                     channelFilter.Focus();
-                    channelFilter.IsDropDownOpen=true;
-                    PumpDispatcher(Task.Delay(30));
-                    Check(channelFilter.Template.FindName("PART_Popup",channelFilter) is System.Windows.Controls.Primitives.Popup { IsOpen:true },
-                        $"the themed journal dropdown opens its options (loaded={channelFilter.IsLoaded}, open={channelFilter.IsDropDownOpen})");
-                    channelFilter.IsDropDownOpen=false;
+                    VerifyJournalFilterPopup(channelFilter, open => channelFilter.IsDropDownOpen = open, "journal dropdown");
                     ((System.Windows.Controls.Primitives.ToggleButton)shell.FindName("FiltersToggle")).IsChecked=false;
                     Check(!Descendants<System.Windows.Controls.Button>(shell).Any(b=>b.Content is "Start Recording" or "Stop Recording"),
                         "main window omits manual recording buttons while retaining pause control");
@@ -1041,11 +1059,23 @@ public static partial class Program
                     var messageList=Descendants<System.Windows.Controls.ListBox>(shell).Single(x=>ReferenceEquals(x.ItemsSource,browser.Messages));
                     Check(messageList.ActualHeight>=300,"journal reserves most vertical space for readable messages");
                     var renderedMessage=Descendants<TextBlock>(messageList).Single(x=>SearchHighlightBehavior.GetText(x)=="corrected in UI");
+                    var expectedMessageColor = wooden ? System.Windows.Media.Color.FromRgb(0xf0,0xe3,0xd1) :
+                        System.Windows.Media.Color.FromRgb(0xea,0xf0,0xf3);
                     Check(renderedMessage.Foreground is System.Windows.Media.SolidColorBrush { Color:var messageColor } &&
-                        messageColor==System.Windows.Media.Color.FromRgb(0xea,0xf0,0xf3),"message text uses the readable dark-theme foreground");
+                        messageColor==expectedMessageColor,"message text uses the readable dark-theme foreground");
                     shell.Width=790;
-                    var inspectButton=Descendants<System.Windows.Controls.Button>(shell).Single(x=>Equals(x.ToolTip,"Message inspector"));
-                    inspectButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    if (wooden)
+                    {
+                        var container = (System.Windows.Controls.ListBoxItem)messageList.ItemContainerGenerator.ContainerFromItem(browser.SelectedMessage)!;
+                        var inspectAction = container.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>()
+                            .Single(item => Equals(item.Header, "_Inspect message"));
+                        inspectAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+                    }
+                    else
+                    {
+                        var inspectButton=Descendants<System.Windows.Controls.Button>(shell).Single(x=>Equals(x.ToolTip,"Message inspector"));
+                        inspectButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    }
                     shell.UpdateLayout();
                     Check(shell.FindName("Sidebar") is System.Windows.FrameworkElement { Visibility:System.Windows.Visibility.Collapsed } &&
                         shell.FindName("Inspector") is System.Windows.FrameworkElement { Visibility:System.Windows.Visibility.Visible },
@@ -1169,7 +1199,9 @@ public static partial class Program
                 Check(File.Exists(asyncBackup) && browser.Status.Contains("Encrypted backup saved"),"asynchronous encrypted backup completes without blocking WPF dispatcher");
                 File.Delete(asyncBackup);
                 PumpDispatcher(mainJournal.StartAsync());
-                journalRecognition.Emit("[Alice] visible while recording",DateTimeOffset.UtcNow);
+                const string baseline = "[Room] [Fixture] visible during pause";
+                journalRecognition.Emit(baseline,DateTimeOffset.UtcNow);
+                journalRecognition.Emit(baseline + "\n[Alice] visible while recording",DateTimeOffset.UtcNow);
                 for(var attempt=0;attempt<30 && !browser.Conversations.Any(x=>x.Key=="other:Alice");attempt++) PumpDispatcher(Task.Delay(30));
                 Check(mainVm!.RecordingDiagnostics.SavedMessageCount==1 && journalStore.GetAll().Count==2,"new visible unclassified message is committed to the local journal");
                 Check(browser.Conversations.Any(x=>x.Key=="other:Alice"),"conversation browser refreshes while recording remains active");
@@ -1211,7 +1243,7 @@ public static partial class Program
                 Check(metricTexts.Length==1,"in-app recording diagnostics include captured frame binding");
                 diagnosticsTab.DataContext=mainVm;
                 BindingOperations.GetBindingExpression(metricTexts[0],TextBlock.TextProperty)?.UpdateTarget();
-                Check(captureBeforeSuspension==1 && metricTexts[0].Text=="1","captured frame count renders in diagnostic panel");
+                Check(captureBeforeSuspension==2 && metricTexts[0].Text=="2","captured frame count renders in diagnostic panel");
                 PumpDispatcher(mainJournal.StopAsync());
                 for (int i=0; i<110; i++)
                     journalStore.AddIfNew(new JournalMessage(0,journalSession,"LongSidebarFixtureUsername",null,$"Fixture {i}\nSecond line",
@@ -1279,5 +1311,32 @@ public static partial class Program
         task.ContinueWith(_=>dispatcher.BeginInvoke(()=>frame.Continue=false));
         System.Windows.Threading.Dispatcher.PushFrame(frame);
         task.GetAwaiter().GetResult();
+    }
+
+    private static void VerifyJournalFilterPopup(System.Windows.Controls.Control control, Action<bool> request, string label)
+    {
+        control.ApplyTemplate();
+        var popup = (System.Windows.Controls.Primitives.Popup)control.Template.FindName("PART_Popup", control);
+        static bool Presented(System.Windows.Controls.Primitives.Popup value) => value.Child is { } child &&
+            System.Windows.PresentationSource.FromVisual(child) is System.Windows.Interop.HwndSource { Handle: not 0 };
+        try
+        {
+            request(true);
+            WaitFor(() => popup.IsOpen && Presented(popup));
+            Check(popup.IsOpen && Presented(popup), $"{label} opens in a native popup (loaded={control.IsLoaded}, " +
+                $"open={popup.IsOpen}, owner active={System.Windows.Window.GetWindow(control)?.IsActive})");
+        }
+        finally
+        {
+            request(false);
+            WaitFor(() => !Presented(popup));
+        }
+
+        static void WaitFor(Func<bool> completed)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!completed() && watch.Elapsed < TimeSpan.FromSeconds(2))
+                PumpDispatcher(Task.Delay(15));
+        }
     }
 }

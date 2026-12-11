@@ -78,6 +78,8 @@ public static partial class Program
                 WindowState = Wpf.WindowState.Minimized
             };
             Wpf.Application.Current.MainWindow = window;
+            window.Closing += (_, args) => File.AppendAllText(Path.Combine(output, "lifecycle.log"),
+                $"{DateTimeOffset.UtcNow:O} fixture window closing, cancelled={args.Cancel}{Environment.NewLine}");
             window.Show();
             window.Close();
             Check(window.IsTrayVisible && !window.ShowInTaskbar, "closing the endurance window retains the tray process");
