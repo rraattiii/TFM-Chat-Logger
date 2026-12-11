@@ -74,3 +74,23 @@ dotnet $tests --qa-tray-exit-audit ./release/qa-evidence/tray-exit-audit.json
 dotnet $tests --qa-transitions ./release/qa-evidence/transitions-followup.json
 dotnet $tests
 ```
+
+## Private release candidate verification
+
+The Windows x64 candidate was built from `5dc93ccf34df0ad9ce1e3e7197f42a49f263f553` on Windows 11 Pro build 26300. The Release builds for both the standard and wooden interfaces had zero warnings and errors. Each passed 408 assertions, including five added lifecycle checks. The 50 transition and privacy cases, nine native geometry scenarios, five published package checks, and OCR worker termination and recovery probe passed. The packaged tray smoke test recorded startup, close-to-tray, exit request and completed shutdown under one run ID.
+
+All 14 installer checks passed using the same recipe and payload with a disposable installer identity, paths, shortcuts and registry entries. The checks covered fresh installation, in-place replacement of the earlier beta executable, both shortcut targets, bundled runtime and OCR, and removal of the matching startup entry on uninstall. A fictional SQLite file containing messages and settings remained byte-for-byte unchanged after all three operations and passed SQLite integrity validation. The existing installation and journals were outside the test.
+
+```powershell
+dotnet restore TFMChatLogger.slnx -r win-x64 --locked-mode -p:WoodenInterface=true
+dotnet build TFMChatLogger.slnx -c Release --no-restore -p:WoodenInterface=true
+dotnet run --project TFMChatLogger.Tests -c Release --no-build -p:WoodenInterface=true
+dotnet $tests --qa-transitions $transitions
+dotnet $tests --qa-native-geometry $geometry
+dotnet $tests --qa-worker-termination $ocr $workerEvidence
+dotnet $tests --verify-review $candidateExe
+./eng/Test-PrivateRcInstaller.ps1 -Iscc $iscc -PackageDirectory $package `
+    -PreviousExecutable $previousBetaExe -EvidenceDirectory $installerEvidence
+```
+
+Setup and the application are unsigned. Final live gameplay, physical Windows restart, sleep and wake, multi-monitor behavior, and longer endurance remain open. See the [private candidate instructions](PRIVATE_RELEASE_CANDIDATE.md) for the package, profile behavior and recorded lifecycle events.

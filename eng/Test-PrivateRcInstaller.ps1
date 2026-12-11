@@ -96,6 +96,8 @@ try {
     Write-Output "PASS $checks isolated installer checks."
 }
 finally {
-    if (Test-Path -LiteralPath $uninstaller) { Invoke-Setup $uninstaller $silent }
+    if ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath $uninstaller)) {
+        Invoke-Setup $uninstaller $silent
+    }
     Remove-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue
 }
