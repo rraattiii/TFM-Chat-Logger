@@ -104,6 +104,14 @@
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;"/>
                                 </Button>
                             </Grid>
+                            <TextBlock x:Name="PatreonFooter" DockPanel.Dock="Bottom" FontSize="11" Margin="12,6,10,9"
+                                       Visibility="{Binding ShowPatreonLink, Mode=OneWay, Converter={StaticResource BoolVisible}}">
+                                <Hyperlink x:Name="PatreonLink" NavigateUri="{x:Static local:MainWindow.PatreonPage}"
+                                           RequestNavigate="OpenPatreonLink" Style="{StaticResource SidebarSupportLink}"
+                                           AutomationProperties.Name="Support on Patreon">
+                                    <Run Text="♥"/><Run Text=" Support on Patreon"/>
+                                </Hyperlink>
+                            </TextBlock>
                             <ListBox x:Name="Conversations" Style="{StaticResource JournalList}" ItemContainerStyle="{StaticResource JournalItem}"
                                      Padding="7,0,6,8" ItemsSource="{Binding Browser.ConversationView, Mode=OneWay}"
                                      SelectedItem="{Binding Browser.SelectedConversation, Mode=TwoWay}"
@@ -379,6 +387,8 @@
                                                     Visibility="{Binding IsChecked, ElementName=HowItWorksToggle, Converter={StaticResource BoolVisible}}"/>
                                     <TextBlock Text="Appearance" Style="{StaticResource SectionHeading}"/>
                                     <CheckBox Content="Use light theme for pop-up windows" IsChecked="{Binding UseLightTheme, Mode=TwoWay}" Margin="0,0,0,5"/>
+                                    <CheckBox x:Name="PatreonLinkSetting" Content="Show the Patreon link" IsChecked="{Binding ShowPatreonLink, Mode=TwoWay}"
+                                              Visibility="{Binding CanConfigurePatreonLink, Mode=OneWay, Converter={StaticResource BoolVisible}}"/>
                                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
                                     <TextBlock Text="Chat recording" Style="{StaticResource SectionHeading}"/>
                                     <Button x:Name="CaptureConsentButton" Content="{Binding CaptureConsentAction}" Command="{Binding ChangeCaptureConsentCommand}"

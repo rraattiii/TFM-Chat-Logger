@@ -985,6 +985,11 @@ public static partial class Program
                     shell=new MainWindow(mainVm,viewModel,journalVm,mainJournal);
                     shell.Show();shell.UpdateLayout();
                     Check(Descendants<System.Windows.Controls.TabControl>(shell).Any() && Descendants<System.Windows.Controls.ListBox>(shell).Any(),"redesigned main window instantiates with browser controls");
+                    var patreonFooter = (TextBlock)shell.FindName("PatreonFooter");
+                    var patreonLink = (System.Windows.Documents.Hyperlink)shell.FindName("PatreonLink");
+                    Check(patreonLink.NavigateUri.AbsoluteUri == "https://www.patreon.com/cw/Strelok933" &&
+                        patreonFooter.IsVisible == mainVm.CanConfigurePatreonLink,
+                        "the sidebar link uses the exact Patreon destination and respects build configuration");
                     Check(shell.FindName("Inspector") is System.Windows.FrameworkElement { Visibility:System.Windows.Visibility.Collapsed },
                         "message inspector starts collapsed");
                     mainVm.UseLightTheme=true;
@@ -1058,6 +1063,17 @@ public static partial class Program
                     Check(Descendants<TextBlock>(shell).Any(x=>x.Name=="InlineError" && x.Text=="fixture error"),"errors appear in the main window outside Settings");
                     shell.ShowPage(1);
                     shell.UpdateLayout();
+                    var supportSetting = (System.Windows.Controls.CheckBox)shell.FindName("PatreonLinkSetting");
+                    Check(supportSetting.IsVisible == mainVm.CanConfigurePatreonLink, "a build without Patreon also hides its setting");
+                    if (mainVm.CanConfigurePatreonLink)
+                    {
+                        supportSetting.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                        Check(!settings.Load().ShowPatreonLink && patreonFooter.Visibility == System.Windows.Visibility.Collapsed,
+                            "the Settings checkbox hides the sidebar link");
+                        supportSetting.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+                        Check(settings.Load().ShowPatreonLink && patreonFooter.Visibility == System.Windows.Visibility.Visible,
+                            "the Settings checkbox restores only the sidebar link");
+                    }
                     var help = (System.Windows.Controls.Primitives.ToggleButton)shell.FindName("HowItWorksToggle");
                     var helpPanel = (System.Windows.FrameworkElement)shell.FindName("HowItWorksPanel");
                     Check(help.IsVisible && !helpPanel.IsVisible, "Settings help is visible as a collapsed toggle");

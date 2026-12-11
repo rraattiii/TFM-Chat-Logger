@@ -30,4 +30,6 @@ The separate controlled gameplay build in `release/consolidated-private-beta` st
 
 If recording pauses while you browse chat history, return to the newest messages and choose **Resume from latest chat**. [Resume behavior and verification](HISTORY_RESUME.md)
 
+TFM Chat Logger is free. The optional **Support on Patreon** link opens the external page in your default browser. Hide it in **Settings → General**, or build with `-p:PatreonLinkEnabled=false` to hide the link and its setting for everyone using that build.
+
 [Gameplay expiry verification](GAMEPLAY_ENDURANCE.md)

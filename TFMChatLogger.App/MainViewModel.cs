@@ -349,6 +349,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
     public bool RecordTribe { get => _state.RecordTribe; set => Save(_settings.Load() with { RecordTribe = value }); }
+    public bool CanConfigurePatreonLink =>
+#if PATREON_LINK_DISABLED
+        false;
+#else
+        true;
+#endif
+    public bool ShowPatreonLink
+    {
+        get => CanConfigurePatreonLink && _state.ShowPatreonLink;
+        set
+        {
+            if (!CanConfigurePatreonLink || _state.ShowPatreonLink == value) return;
+            Save(_settings.Load() with { ShowPatreonLink = value });
+            Changed();
+        }
+    }
     public bool UseLightTheme
     {
         get => _state.UseLightTheme;

@@ -12,7 +12,7 @@ public sealed record AppSettings(bool HasAcceptedConsent = false, bool StartWith
     bool RecordingEnabled = false, bool RecordRoom = true, bool RecordPrivate = false, bool RecordTribe = true, int RetentionDays = 0,
     bool JournalConsent = false, bool RecordingRegionConfirmed = false, bool UseLightTheme = false,
     DateTimeOffset? CaptureConsentAt = null, DateTimeOffset? JournalConsentAt = null, DateTimeOffset? PrivateConsentAt = null,
-    bool CaptureConsentWithdrawn = false, bool RecordInBackground = false);
+    bool CaptureConsentWithdrawn = false, bool RecordInBackground = false, bool ShowPatreonLink = true);
 public sealed record RecognitionDiagnostic(string Text, TimeSpan Duration, string? Error, byte[]? PreviewPng, DateTimeOffset Timestamp,
     bool CaptureAvailable = true, bool CapturePerformed = false, bool RecognitionPerformed = false, long CaptureStartTick = 0,
     RoomRowEvidence? RoomRows = null, ChatCaptureOutcome? CaptureOutcome = null);

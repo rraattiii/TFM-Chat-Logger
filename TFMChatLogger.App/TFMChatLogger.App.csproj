@@ -36,6 +36,7 @@
     <DefineConstants Condition="'$(PrivateBetaBuild)' == 'true'">$(DefineConstants);PRIVATE_BETA_BUILD</DefineConstants>
     <DefineConstants Condition="'$(WoodenReview)' == 'true'">$(DefineConstants);WOODEN_MAIN_REVIEW</DefineConstants>
     <DefineConstants Condition="'$(WoodenInterface)' == 'true'">$(DefineConstants);WOODEN_INTERFACE</DefineConstants>
+    <DefineConstants Condition="'$(PatreonLinkEnabled)' == 'false'">$(DefineConstants);PATREON_LINK_DISABLED</DefineConstants>
   </PropertyGroup>
   <Target Name="CheckProfileBuild" BeforeTargets="BeforeBuild">
     <Error Condition="'$(WoodenReview)' == 'true' and ('$(GameplayBuild)' == 'true' or '$(PrivateBetaBuild)' == 'true')"

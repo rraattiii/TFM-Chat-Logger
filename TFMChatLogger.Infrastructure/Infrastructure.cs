@@ -101,7 +101,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
                 region, Get("recording-enabled"), DefaultTrue("record-room"), Get("record-private") && privateConsent.HasValue,
                 DefaultTrue("record-tribe"), days, Get("journal-consent"), Get("region-confirmed"), Get("light-theme"),
                 ConsentTime("capture-consent-v1"), ConsentTime("journal-consent-v1"), privateConsent,
-                Get("capture-consent-withdrawn"), Get("record-in-background"));
+                Get("capture-consent-withdrawn"), Get("record-in-background"), DefaultTrue("show-patreon-link"));
         }
     }
 
@@ -126,6 +126,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
                 ("journal-consent", settings.JournalConsent.ToString()),
                 ("region-confirmed", settings.RecordingRegionConfirmed.ToString()),
                 ("light-theme", settings.UseLightTheme.ToString()),
+                ("show-patreon-link", settings.ShowPatreonLink.ToString()),
                 ("capture-consent-withdrawn", settings.CaptureConsentWithdrawn.ToString()),
                 ("capture-consent-v1", settings.HasAcceptedConsent ? settings.CaptureConsentAt?.ToString("O") ?? "" : ""),
                 ("journal-consent-v1", settings.JournalConsent ? settings.JournalConsentAt?.ToString("O") ?? "" : ""),

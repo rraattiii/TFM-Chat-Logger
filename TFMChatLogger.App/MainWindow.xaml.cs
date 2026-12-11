@@ -1,7 +1,10 @@
 using System.Drawing;
 using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using TFMChatLogger.Core;
 using Forms=System.Windows.Forms;
@@ -12,6 +15,7 @@ using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 namespace TFMChatLogger.App;
 public partial class MainWindow:Window
 {
+    public static Uri PatreonPage { get; } = new("https://www.patreon.com/cw/Strelok933");
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ToolStripMenuItem _trayStatus;
     private readonly Forms.ToolStripMenuItem _trayPause;
@@ -145,6 +149,20 @@ public partial class MainWindow:Window
 
     private void ShowJournalClick(object sender, RoutedEventArgs e) => ShowPage(0);
     private void ShowSettingsClick(object sender, RoutedEventArgs e) => ShowPage(1);
+
+    private void OpenPatreonLink(object sender, RequestNavigateEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is not MainViewModel { ShowPatreonLink: true } || e.Uri != PatreonPage) return;
+        try
+        {
+            using var browser = Process.Start(new ProcessStartInfo(PatreonPage.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            ((MainViewModel)DataContext).ShowError("Could not open Patreon in the default browser. " + ex.Message);
+        }
+    }
 
     internal void ShowPage(int page)
     {

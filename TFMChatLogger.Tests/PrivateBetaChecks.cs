@@ -30,6 +30,9 @@ public static partial class Program
         persisted.Save(AuthorizedSettings() with { RecordInBackground = true });
         Check(new SqliteSettingsStore(db).Load() is { RecordInBackground: true, RecordPrivate: false },
             "background preference survives reload and does not enable private recording");
+        Check(persisted.Load().ShowPatreonLink, "the support link defaults to visible for existing profiles");
+        persisted.Save(persisted.Load() with { ShowPatreonLink = false });
+        Check(!new SqliteSettingsStore(db).Load().ShowPatreonLink, "hiding the support link persists locally");
 
         var store = new SqliteJournalStore(db);
         var sessions = new GameSessionService(new SqliteGameSessionStore(db));
