@@ -55,13 +55,11 @@ internal static class ReviewFixture
         try
         {
             Directory.CreateDirectory(directory);
-            await WriteAsync("journal-dark.png");
-            viewModel.UseLightTheme = true;
+            await WriteAsync("journal-brown.png");
             var filters = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("FiltersToggle");
             filters.IsChecked = true;
-            await WriteAsync("journal-light.png");
+            await WriteAsync("journal-filters.png");
             filters.IsChecked = false;
-            viewModel.UseLightTheme = false;
             window.ShowPage(1);
             var settings = (System.Windows.Controls.TabControl)window.FindName("SettingsTabs");
             settings.SelectedIndex = 0;

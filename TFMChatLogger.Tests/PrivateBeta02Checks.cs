@@ -264,12 +264,12 @@ public static partial class Program
             var app = new Wpf.Application { ShutdownMode = Wpf.ShutdownMode.OnExplicitShutdown };
             try
             {
-                foreach (var dictionary in new[] { "Dark", "Controls" })
+                foreach (var dictionary in new[] { "WoodenPalette", "Controls" })
                     app.Resources.MergedDictionaries.Add(new Wpf.ResourceDictionary
                     {
                         Source = new Uri($"/TFMChatLogger.App;component/Themes/{dictionary}.xaml", UriKind.Relative)
                     });
-                JournalTheme.Apply(false);
+                JournalTheme.Apply();
                 for (var cycle = 0; cycle < 8; cycle++)
                     VerifyMenuWorkArea(trace: cycle == 0);
             }
@@ -342,26 +342,21 @@ public static partial class Program
             datePicker.IsDropDownOpen = false;
             WaitUntil(() => Wpf.PresentationSource.FromVisual(calendar.Child) is null, "date dropdown close");
 
-            JournalTheme.Apply(true);
-            Snapshot("applied light theme");
-            // A real input event follows the palette change after WPF has
-            // processed its layout work. Reproduce that boundary before opening.
             SettleOwnerLayout();
-            Snapshot("light owner layout settled");
-            var lightSurface = OpenMenu("light context menu");
-            var actualColor = (lightSurface.Background as System.Windows.Media.SolidColorBrush)?.Color;
+            var reopenedSurface = OpenMenu("reopened context menu");
+            var actualColor = (reopenedSurface.Background as System.Windows.Media.SolidColorBrush)?.Color;
             var expectedColor = ((System.Windows.Media.SolidColorBrush)window.FindResource("PanelBrush")).Color;
-            Check(Inside(lightSurface) && actualColor == expectedColor && expectedColor.R == 245,
-                $"context menu also applies the light palette (menu={actualColor}, theme={expectedColor}, opened={opened}, isOpen={menu.IsOpen})");
+            Check(Inside(reopenedSurface) && actualColor == expectedColor && expectedColor.R == 0x49,
+                $"context menu retains the brown palette on reopen (menu={actualColor}, theme={expectedColor}, opened={opened}, isOpen={menu.IsOpen})");
             submenu.IsSubmenuOpen = true;
-            var lightSubmenu = (Primitives.Popup)submenu.Template.FindName("PART_Popup", submenu);
-            WaitUntil(() => IsPresented(lightSubmenu.Child), "light submenu");
-            Check(lightSubmenu.IsOpen && lightSubmenu.Child is Controls.Border lightChild && Inside(lightChild) &&
-                  Equals(lightChild.Background, window.FindResource("PanelBrush")),
-                "context submenu uses the light palette and fits at the right screen edge");
+            var reopenedSubmenu = (Primitives.Popup)submenu.Template.FindName("PART_Popup", submenu);
+            WaitUntil(() => IsPresented(reopenedSubmenu.Child), "reopened submenu");
+            Check(reopenedSubmenu.IsOpen && reopenedSubmenu.Child is Controls.Border reopenedChild && Inside(reopenedChild) &&
+                  Equals(reopenedChild.Background, window.FindResource("PanelBrush")),
+                "reopened context submenu retains the brown palette and fits at the right screen edge");
             submenu.IsSubmenuOpen = false;
-            WaitUntil(() => Wpf.PresentationSource.FromVisual(lightSubmenu.Child) is null, "light submenu close");
-            CloseMenu("light context menu close");
+            WaitUntil(() => Wpf.PresentationSource.FromVisual(reopenedSubmenu.Child) is null, "reopened submenu close");
+            CloseMenu("reopened context menu close");
 
             bool Inside(Wpf.FrameworkElement element)
             {
@@ -375,7 +370,6 @@ public static partial class Program
         finally
         {
             window.Close();
-            JournalTheme.Apply(false);
         }
 
         void SettleOwnerLayout() => PumpDispatcher(window.Dispatcher.InvokeAsync(window.UpdateLayout,

@@ -38,12 +38,12 @@ public static partial class Program
                     app.Dispatcher.ShutdownStarted += (_, _) => LogLifecycle("dispatcher shutdown started");
                     app.Exit += (_, args) => LogLifecycle($"application exit: {args.ApplicationExitCode}");
                 }
-                foreach (var dictionary in new[] { "Dark", "Controls" })
+                foreach (var dictionary in new[] { "WoodenPalette", "Controls" })
                     app.Resources.MergedDictionaries.Add(new Wpf.ResourceDictionary
                     {
                         Source = new Uri($"/TFMChatLogger.App;component/Themes/{dictionary}.xaml", UriKind.Relative)
                     });
-                JournalTheme.Apply(false);
+                JournalTheme.Apply();
                 app.Dispatcher.BeginInvoke(async () =>
                 {
                     try

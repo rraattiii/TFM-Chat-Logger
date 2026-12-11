@@ -26,12 +26,12 @@ public static partial class Program
     {
         const int reconnects = 8;
         var app = new Wpf.Application { ShutdownMode = Wpf.ShutdownMode.OnExplicitShutdown };
-        foreach (var dictionary in new[] { "Dark", "Controls" })
+        foreach (var dictionary in new[] { "WoodenPalette", "Controls" })
             app.Resources.MergedDictionaries.Add(new Wpf.ResourceDictionary
             {
                 Source = new Uri($"/TFMChatLogger.App;component/Themes/{dictionary}.xaml", UriKind.Relative)
             });
-        JournalTheme.Apply(false);
+        JournalTheme.Apply();
         var fixture = new QaRecorderFixture();
         try
         {

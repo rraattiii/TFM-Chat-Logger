@@ -13,7 +13,7 @@ $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $previous = (Resolve-Path -LiteralPath $PreviousExecutable).Path
 $evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
 $product = 'TFM Chat Logger Setup QA'
-$setupName = 'TFMChatLogger-1.0.0-rc.1-win-x64-Setup.exe'
+$setupName = 'TFMChatLogger-1.0.0-rc.2-win-x64-Setup.exe'
 $runKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
 $startupName = 'TFMChatLogger.SetupQA'
 $uninstallKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/{C21C711B-C0A1-4615-B567-A61676C1883F}_is1'
@@ -93,6 +93,14 @@ try {
     Check (!(Test-Path -LiteralPath $installedExe) -and !(Test-Path -LiteralPath $uninstallKey)) 'Uninstall removes the app and its uninstall registration.'
     Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash -and
         (sqlite3.exe -batch $dbPath 'PRAGMA integrity_check;') -eq 'ok') 'Uninstall preserves all fictional journal and settings bytes and SQLite integrity.'
+
+    Invoke-Setup (Join-Path $latestSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'fresh-candidate-install.log') + '"'))
+    $firstRun = & $installedExe --background-smoke-test --verify-first-run-settings
+    $firstRun | Set-Content -LiteralPath (Join-Path $evidence 'fresh-candidate-settings.txt')
+    Check ($LASTEXITCODE -eq 0 -and $firstRun -contains 'PASS first-run settings in the installed app with a fresh journal.') 'Fresh installation uses explicit approval and displays the three recording defaults.'
+    Check (!(Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) 'Fresh installation leaves Windows startup unregistered.'
+    $logLine = $firstRun | Where-Object { $_ -like 'Lifecycle log: *' } | Select-Object -First 1
+    if ($logLine) { Move-Item -LiteralPath $logLine.Substring(15) -Destination (Join-Path $evidence 'fresh-candidate-lifecycle.jsonl') }
     Write-Output "PASS $checks isolated installer checks."
 }
 finally {

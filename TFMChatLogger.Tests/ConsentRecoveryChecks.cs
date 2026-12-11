@@ -41,8 +41,17 @@ public static partial class Program
                 Check(journal.IsRecording && journal.Starts == 1 && settings.Load() is
                     {
                         HasAcceptedConsent: true, CaptureConsentAt: not null, JournalConsent: true, JournalConsentAt: not null,
-                        RecordingEnabled: true, RecordInBackground: true, RecordPrivate: false, PrivateConsentAt: null
+                        RecordingEnabled: true, RecordInBackground: true, RecordPrivate: false, PrivateConsentAt: null,
+                        StartWithWindows: false
                     }, "affirmative first-run consent enables automatic background recording and leaves private saving off");
+                window.ShowPage(1);
+                window.UpdateLayout();
+                Check(((CheckBox)window.FindName("JournalConsentCheck")).IsChecked == true &&
+                    ((CheckBox)window.FindName("AutomaticRecordingCheck")).IsChecked == true &&
+                    ((CheckBox)window.FindName("BackgroundRecordingCheck")).IsChecked == true &&
+                    ((CheckBox)window.FindName("PrivateRecordingCheck")).IsChecked == false &&
+                    ((CheckBox)window.FindName("WindowsStartupCheck")).IsChecked == false,
+                    "the five checkboxes reflect persisted first-run decisions");
                 PumpDispatcher(journal.StopAsync());
                 window.Hide();
             }
@@ -58,8 +67,10 @@ public static partial class Program
                     "reopening the same journal in the tray starts with the persisted approvals and defaults");
                 window.ShowFromExternal();
                 PumpDispatcher(InvokeConsentButtonAsync(window, "SettingsNav"));
-                ((MainViewModel)window.DataContext).RecordInBackground = false;
-                ((MainViewModel)window.DataContext).RecordingEnabled = false;
+                var model = (MainViewModel)window.DataContext;
+                model.StartWithWindows = true;
+                model.RecordInBackground = false;
+                model.RecordingEnabled = false;
                 PumpDispatcher(controller.CheckOnceAsync());
                 Check(!journal.IsRecording, "turning off automatic recording stops the recorder");
                 ((MainViewModel)window.DataContext).TogglePauseCommand.Execute(null);
@@ -72,7 +83,8 @@ public static partial class Program
                 var (window, controller, journal) = CreateConsentWindow(db, settings);
                 PumpDispatcher(controller.CheckOnceAsync());
                 Check(journal.Starts == 0 && settings.Load() is
-                    { HasAcceptedConsent: true, JournalConsent: true, IsPaused: true, RecordingEnabled: false, RecordInBackground: false },
+                    { HasAcceptedConsent: true, JournalConsent: true, IsPaused: true, RecordingEnabled: false,
+                      RecordInBackground: false, StartWithWindows: true },
                     "restart respects Pause and both disabled options while retaining the existing authorization");
                 window.ShowFromExternal();
                 PumpDispatcher(InvokeConsentButtonAsync(window, "SettingsNav"));

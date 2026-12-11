@@ -158,7 +158,7 @@ public partial class MainWindow:Window
     private void OpenPatreonLink(object sender, RequestNavigateEventArgs e)
     {
         e.Handled = true;
-        if (DataContext is not MainViewModel { ShowPatreonLink: true } || e.Uri != PatreonPage) return;
+        if (DataContext is not MainViewModel { IsPatreonLinkAvailable: true } || e.Uri != PatreonPage) return;
         try
         {
             using var browser = Process.Start(new ProcessStartInfo(PatreonPage.AbsoluteUri) { UseShellExecute = true });

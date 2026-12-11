@@ -45,6 +45,7 @@ public partial class App : System.Windows.Application
             return;
         }
         var backgroundSmoke = e.Args.Contains("--background-smoke-test", StringComparer.OrdinalIgnoreCase);
+        var verifyFirstRun = backgroundSmoke && e.Args.Contains("--verify-first-run-settings", StringComparer.OrdinalIgnoreCase);
         var uiSmoke = e.Args.Contains("--release-ui-smoke-test", StringComparer.OrdinalIgnoreCase);
         var releaseSmoke = e.Args.Contains("--release-smoke-test", StringComparer.OrdinalIgnoreCase);
 #if WOODEN_MAIN_REVIEW
@@ -126,7 +127,7 @@ public partial class App : System.Windows.Application
         var sessions = new SqliteGameSessionStore(_database);
         var journalStore = new SqliteJournalStore(_database, BackupValidationWorker.Verify);
         if (showcase) ReviewFixture.Seed(settings, sessions, journalStore);
-        JournalTheme.Apply(settings.Load().UseLightTheme);
+        JournalTheme.Apply();
         var reviewGame = showcase ? new ReviewFixture.OfflineGame() : null;
         _monitor = reviewGame is null ? new ProcessMonitor() : reviewGame;
         _sessionService = new GameSessionService(sessions);
@@ -137,6 +138,7 @@ public partial class App : System.Windows.Application
         nativeCapture = new GameChatCapture(() => gameplay.CaptureAllowed, gameplay.CaptureFrame);
         engine = new TesseractOcrEngine(System.IO.Path.Combine(AppContext.BaseDirectory, "ocr"), gameplay.OcrCompleted);
 #endif
+        if (verifyFirstRun) nativeCapture.BlockUntilExit();
         IAutomaticChatRegionCapture capture = reviewGame is null ? nativeCapture : reviewGame;
         _recognition = new ChatRecognitionService(settings, capture, engine);
 #if GAMEPLAY_VERIFICATION_BUILD
@@ -241,16 +243,49 @@ public partial class App : System.Windows.Application
                     window.Close();
                     var hidden = window.WindowState==WindowState.Minimized && !window.ShowInTaskbar && window.IsTrayVisible && _monitor is ProcessMonitor { IsMonitoring: true };
                     window.ShowFromExternal();
+                    if (verifyFirstRun) VerifyFirstRunSettings(window, settings);
                     window.RequestExit(hidden && window.IsVisible ? 0 : 1);
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Trace.TraceError(ex.ToString());
+                    if (verifyFirstRun) Console.Error.WriteLine(ex.Message);
                     window.RequestExit(1);
                 }
             };
             timer.Start();
         }
+    }
+
+    private static void VerifyFirstRunSettings(MainWindow window, SqliteSettingsStore settings)
+    {
+        window.UpdateLayout();
+        System.Windows.Controls.CheckBox FindCheck(string name) =>
+            (System.Windows.Controls.CheckBox)window.FindName(name);
+        if (settings.Load() is not
+            { HasAcceptedConsent: false, JournalConsent: false, RecordingEnabled: false, RecordInBackground: false,
+              StartWithWindows: false, RecordPrivate: false })
+            throw new InvalidOperationException("Fresh installation did not start with recording and startup off.");
+
+        var consent = FindCheck("CaptureConsentCheck");
+        var proceed = (System.Windows.Controls.Button)window.FindName("ContinueConsentButton");
+        if (!consent.IsVisible || proceed.IsEnabled)
+            throw new InvalidOperationException("Fresh installation did not require explicit capture approval.");
+        consent.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+        if (!proceed.IsEnabled) throw new InvalidOperationException("The consent checkbox did not enable Continue.");
+        proceed.Command.Execute(proceed.CommandParameter);
+        window.ShowPage(1);
+        window.UpdateLayout();
+        if (settings.Load() is not
+            { HasAcceptedConsent: true, CaptureConsentAt: not null, JournalConsent: true, JournalConsentAt: not null,
+              RecordingEnabled: true, RecordInBackground: true, StartWithWindows: false, RecordPrivate: false } ||
+            FindCheck("JournalConsentCheck").IsChecked != true ||
+            FindCheck("AutomaticRecordingCheck").IsChecked != true ||
+            FindCheck("BackgroundRecordingCheck") is not { IsChecked: true, IsEnabled: true } ||
+            FindCheck("PrivateRecordingCheck").IsChecked != false ||
+            FindCheck("WindowsStartupCheck").IsChecked != false)
+            throw new InvalidOperationException("First-run approval did not set and display the expected recording defaults.");
+        Console.WriteLine("PASS first-run settings in the installed app with a fresh journal.");
     }
 
     protected override void OnExit(ExitEventArgs e)

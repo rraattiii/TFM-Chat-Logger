@@ -987,12 +987,12 @@ public static partial class Program
             try
             {
                 var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
-                foreach (var dictionary in new[] { "Dark", "Controls" })
+                foreach (var dictionary in new[] { "WoodenPalette", "Controls" })
                     app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
                     {
                         Source = new Uri($"/TFMChatLogger.App;component/Themes/{dictionary}.xaml", UriKind.Relative)
                     });
-                JournalTheme.Apply(false);
+                JournalTheme.Apply();
                 var settings=new FakeSettings();
                 var capture=new FakeCapture { IsGameAvailable=true };
                 var monitor=new FakeMonitor();
@@ -1053,7 +1053,8 @@ public static partial class Program
                     browser.SelectedMessage=browser.Messages[0];
                     browser.CorrectionText="corrected in UI";browser.CorrectSelected();
                     Check(browser.SelectedMessage?.OriginalText=="visible whisper" && browser.SelectedMessage?.Record.Message=="corrected in UI","browser correction keeps original selected and visible");
-                    settings.Value=new AppSettings(true,Region:new ChatRegion(0,0,.5,.5),RecordingEnabled:true,JournalConsent:true,RecordingRegionConfirmed:true,RecordPrivate:true);
+                    settings.Value=new AppSettings(true,Region:new ChatRegion(0,0,.5,.5),RecordingEnabled:true,JournalConsent:true,
+                        RecordingRegionConfirmed:true,RecordPrivate:true,UseLightTheme:true,ShowPatreonLink:false);
                     var mainSessions=new GameSessionService(new SqliteGameSessionStore(journalDb));
                     mainSessions.StartSession();
                     var journalRecognition=new JournalRecognitionFake();
@@ -1065,24 +1066,17 @@ public static partial class Program
                     var patreonFooter = (TextBlock)shell.FindName("PatreonFooter");
                     var patreonLink = (System.Windows.Documents.Hyperlink)shell.FindName("PatreonLink");
                     Check(patreonLink.NavigateUri.AbsoluteUri == "https://www.patreon.com/cw/Strelok933" &&
-                        patreonFooter.IsVisible == mainVm.CanConfigurePatreonLink,
-                        "the sidebar link uses the exact Patreon destination and respects build configuration");
+                        patreonFooter.IsVisible == mainVm.IsPatreonLinkAvailable,
+                        "the sidebar link uses the exact Patreon destination and follows the build even with a legacy hidden preference");
                     Check(shell.FindName("Inspector") is System.Windows.FrameworkElement { Visibility:System.Windows.Visibility.Collapsed },
                         "message inspector starts collapsed");
-                    var wooden = shell.TryFindResource("ReviewCheese") is not null;
-                    var darkBackground = wooden ? System.Windows.Media.Color.FromRgb(0x3a,0x2d,0x25) :
-                        System.Windows.Media.Color.FromRgb(0x16,0x1a,0x1e);
-                    var lightBackground = wooden ? darkBackground : System.Windows.Media.Colors.White;
+                    var brownBackground = System.Windows.Media.Color.FromRgb(0x3a,0x2d,0x25);
                     var supportingWindow = new JournalWindow(journalVm) { Owner = shell };
-                    mainVm.UseLightTheme=true;
-                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var light } && light==lightBackground &&
-                        supportingWindow.Background is System.Windows.Media.SolidColorBrush { Color:var supportingLight } &&
-                        supportingLight==System.Windows.Media.Colors.White && settings.Load().UseLightTheme,
-                        "light theme updates the supporting window and the main palette follows the selected build");
-                    mainVm.UseLightTheme=false;
-                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var dark } && dark==darkBackground &&
-                        supportingWindow.Background is System.Windows.Media.SolidColorBrush { Color:var supportingDark } &&
-                        supportingDark==darkBackground, "dark theme restores the matching palettes");
+                    Check(shell.Background is System.Windows.Media.SolidColorBrush { Color:var mainBrown } && mainBrown==brownBackground &&
+                        supportingWindow.Background is System.Windows.Media.SolidColorBrush { Color:var journalBrown } &&
+                        journalBrown==brownBackground, "main and supporting journal use brown with a saved legacy light-theme value");
+                    Check(window.Background is System.Windows.Media.SolidColorBrush { Color:var ocrBrown } && ocrBrown==brownBackground,
+                        "OCR Test uses the brown palette");
                     supportingWindow.Close();
                     ((System.Windows.Controls.Primitives.ToggleButton)shell.FindName("FiltersToggle")).IsChecked=true;
                     PumpDispatcher(shell.Dispatcher.InvokeAsync(shell.UpdateLayout,
@@ -1111,12 +1105,11 @@ public static partial class Program
                     var messageList=Descendants<System.Windows.Controls.ListBox>(shell).Single(x=>ReferenceEquals(x.ItemsSource,browser.Messages));
                     Check(messageList.ActualHeight>=300,"journal reserves most vertical space for readable messages");
                     var renderedMessage=Descendants<TextBlock>(messageList).Single(x=>SearchHighlightBehavior.GetText(x)=="corrected in UI");
-                    var expectedMessageColor = wooden ? System.Windows.Media.Color.FromRgb(0xf0,0xe3,0xd1) :
-                        System.Windows.Media.Color.FromRgb(0xea,0xf0,0xf3);
+                    var expectedMessageColor = System.Windows.Media.Color.FromRgb(0xf0,0xe3,0xd1);
                     Check(renderedMessage.Foreground is System.Windows.Media.SolidColorBrush { Color:var messageColor } &&
-                        messageColor==expectedMessageColor,"message text uses the readable dark-theme foreground");
+                        messageColor==expectedMessageColor,"message text uses the readable brown-theme foreground");
                     shell.Width=790;
-                    if (wooden)
+                    if (shell.TryFindResource("ReviewCheese") is not null)
                     {
                         var container = (System.Windows.Controls.ListBoxItem)messageList.ItemContainerGenerator.ContainerFromItem(browser.SelectedMessage)!;
                         var inspectAction = container.ContextMenu.Items.OfType<System.Windows.Controls.MenuItem>()
@@ -1152,17 +1145,12 @@ public static partial class Program
                     Check(Descendants<TextBlock>(shell).Any(x=>x.Name=="InlineError" && x.Text=="fixture error"),"errors appear in the main window outside Settings");
                     shell.ShowPage(1);
                     shell.UpdateLayout();
-                    var supportSetting = (System.Windows.Controls.CheckBox)shell.FindName("PatreonLinkSetting");
-                    Check(supportSetting.IsVisible == mainVm.CanConfigurePatreonLink, "a build without Patreon also hides its setting");
-                    if (mainVm.CanConfigurePatreonLink)
-                    {
-                        supportSetting.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
-                        Check(!settings.Load().ShowPatreonLink && patreonFooter.Visibility == System.Windows.Visibility.Collapsed,
-                            "the Settings checkbox hides the sidebar link");
-                        supportSetting.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
-                        Check(settings.Load().ShowPatreonLink && patreonFooter.Visibility == System.Windows.Visibility.Visible,
-                            "the Settings checkbox restores only the sidebar link");
-                    }
+                    var labels = Descendants<System.Windows.Controls.CheckBox>(shell).Select(box => box.Content as string);
+                    Check(shell.FindName("PatreonLinkSetting") is null && !labels.Any(label =>
+                        label?.Contains("light theme", StringComparison.OrdinalIgnoreCase) == true),
+                        "Settings omits the retired appearance controls");
+                    Check(settings.Load() is { UseLightTheme: true, ShowPatreonLink: false },
+                        "ignoring the retired appearance preferences leaves their saved values intact");
                     var help = (System.Windows.Controls.Primitives.ToggleButton)shell.FindName("HowItWorksToggle");
                     var helpPanel = (System.Windows.FrameworkElement)shell.FindName("HowItWorksPanel");
                     Check(help.IsVisible && !helpPanel.IsVisible, "Settings help is visible as a collapsed toggle");

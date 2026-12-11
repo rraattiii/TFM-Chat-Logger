@@ -18,8 +18,9 @@ public static partial class Program
         var path = Path.Combine(Path.GetTempPath(), $"tfm-private-beta-checks-{Guid.NewGuid():N}.db");
         using var db = new SqliteDatabase(path);
         var persisted = new SqliteSettingsStore(db);
-        Check(persisted.Load() is { HasAcceptedConsent: false, RecordingEnabled: false, RecordInBackground: false },
-            "a new database remains disarmed until first-run consent");
+        Check(persisted.Load() is { HasAcceptedConsent: false, JournalConsent: false, RecordingEnabled: false,
+                RecordInBackground: false, StartWithWindows: false, RecordPrivate: false },
+            "a new database leaves capture, saving and startup off before first-run consent");
         using (var command = db.Connection.CreateCommand())
         {
             command.CommandText = "INSERT INTO ApplicationSettings VALUES ('consent','True'), ('recording-enabled','False')";
@@ -32,7 +33,7 @@ public static partial class Program
             "background preference survives reload and does not enable private recording");
         Check(persisted.Load().ShowPatreonLink, "the support link defaults to visible for existing profiles");
         persisted.Save(persisted.Load() with { ShowPatreonLink = false });
-        Check(!new SqliteSettingsStore(db).Load().ShowPatreonLink, "hiding the support link persists locally");
+        Check(!new SqliteSettingsStore(db).Load().ShowPatreonLink, "the retired support preference is preserved in storage");
 
         var store = new SqliteJournalStore(db);
         var sessions = new GameSessionService(new SqliteGameSessionStore(db));

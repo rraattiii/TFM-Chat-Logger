@@ -105,7 +105,7 @@
                                 </Button>
                             </Grid>
                             <TextBlock x:Name="PatreonFooter" DockPanel.Dock="Bottom" FontSize="11" Margin="12,6,10,9"
-                                       Visibility="{Binding ShowPatreonLink, Mode=OneWay, Converter={StaticResource BoolVisible}}">
+                                       Visibility="{Binding IsPatreonLinkAvailable, Mode=OneWay, Converter={StaticResource BoolVisible}}">
                                 <Hyperlink x:Name="PatreonLink" NavigateUri="{x:Static local:MainWindow.PatreonPage}"
                                            RequestNavigate="OpenPatreonLink" Style="{StaticResource SidebarSupportLink}"
                                            AutomationProperties.Name="Support on Patreon">
@@ -385,11 +385,6 @@
                                     <ContentControl x:Name="HowItWorksPanel" Content="{Binding}" ContentTemplate="{StaticResource JournalHelp}"
                                                     HorizontalContentAlignment="Stretch"
                                                     Visibility="{Binding IsChecked, ElementName=HowItWorksToggle, Converter={StaticResource BoolVisible}}"/>
-                                    <TextBlock Text="Appearance" Style="{StaticResource SectionHeading}"/>
-                                    <CheckBox Content="Use light theme for pop-up windows" IsChecked="{Binding UseLightTheme, Mode=TwoWay}" Margin="0,0,0,5"/>
-                                    <CheckBox x:Name="PatreonLinkSetting" Content="Show the Patreon link" IsChecked="{Binding ShowPatreonLink, Mode=TwoWay}"
-                                              Visibility="{Binding CanConfigurePatreonLink, Mode=OneWay, Converter={StaticResource BoolVisible}}"/>
-                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
                                     <TextBlock Text="Chat recording" Style="{StaticResource SectionHeading}"/>
                                     <Button x:Name="CaptureConsentButton" Content="{Binding CaptureConsentAction}" Command="{Binding ChangeCaptureConsentCommand}"
                                             IsEnabled="{Binding CanChangeCaptureConsent}"
@@ -398,7 +393,7 @@
                                               IsEnabled="{Binding HasAcceptedConsent}" Margin="0,0,0,5"/>
                                     <CheckBox x:Name="AutomaticRecordingCheck" Content="Record automatically" IsChecked="{Binding RecordingEnabled, Mode=TwoWay}"
                                               IsEnabled="{Binding HasAcceptedConsent}"/>
-                                    <CheckBox Content="Record when Transformice is in the background"
+                                    <CheckBox x:Name="BackgroundRecordingCheck" Content="Record when Transformice is in the background"
                                               IsChecked="{Binding RecordInBackground, Mode=TwoWay}"
                                               IsEnabled="{Binding HasAcceptedConsent}" Margin="0,5,0,0"/>
                                     <TextBlock Text="Recording pauses when Transformice is minimized or closed."
@@ -407,12 +402,12 @@
                                     <WrapPanel>
                                         <CheckBox Content="Room chat" IsChecked="{Binding RecordRoom, Mode=TwoWay}" Margin="0,0,18,0"/>
                                         <CheckBox Content="Tribe chat" IsChecked="{Binding RecordTribe, Mode=TwoWay}" Margin="0,0,18,0"/>
-                                        <CheckBox Content="Private messages" IsChecked="{Binding RecordPrivate, Mode=TwoWay}" IsEnabled="{Binding HasAcceptedConsent}"/>
+                                        <CheckBox x:Name="PrivateRecordingCheck" Content="Private messages" IsChecked="{Binding RecordPrivate, Mode=TwoWay}" IsEnabled="{Binding HasAcceptedConsent}"/>
                                     </WrapPanel>
                                     <TextBlock Text="These choices control what is saved. Local OCR and OCR Test may process visible private chat even when private saving is off. Unknown channels are saved only when all three are on." Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
                                     <TextBlock Text="Windows startup" Style="{StaticResource SectionHeading}"/>
-                                    <CheckBox Content="Start in the system tray when I sign in" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" IsEnabled="{Binding CanChangeStartup}"/>
+                                    <CheckBox x:Name="WindowsStartupCheck" Content="Start in the system tray when I sign in" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" IsEnabled="{Binding CanChangeStartup}"/>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>

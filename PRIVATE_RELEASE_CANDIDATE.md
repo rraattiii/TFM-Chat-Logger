@@ -1,16 +1,18 @@
-# TFM Chat Logger 1.0.0-rc.1
+# TFM Chat Logger 1.0.0-rc.2
 
 Private Windows x64 candidate for the unofficial Transformice journal. Public distribution remains blocked pending publisher permission and final gameplay verification. The candidate keeps the QA-approved recorder and Tesseract configuration. Automatic recovery and the spatial-recognition experiment are excluded from the application.
 
 ## Install, update or uninstall
 
 1. Choose **Exit** from the current logger's tray menu before installing or updating.
-2. Double-click `TFMChatLogger-1.0.0-rc.1-win-x64-Setup.exe`. Setup installs per user, bundles the .NET, SQLite and OCR dependencies, and creates a Start menu shortcut and a selectable desktop shortcut. Use the shortcut to open the logger after setup.
+2. Double-click `TFMChatLogger-1.0.0-rc.2-win-x64-Setup.exe`. Setup installs per user, bundles the .NET, SQLite and OCR dependencies, and creates a Start menu shortcut and a selectable desktop shortcut. Use the shortcut to open the logger after setup.
 3. For updates, run the new setup over the previous installation. To uninstall, open **Settings → Apps → Installed apps → TFM Chat Logger → Uninstall**. Setup removes installed program files and its shortcuts.
 
 The installer leaves `%LOCALAPPDATA%\TFMChatLogger\tfm-chat-logger.db` in place. It contains the installed journal and settings, including consent, Pause and channel choices. The application opens that profile on launch and applies its normal SQLite migrations. Uninstall also leaves journals, settings, exports and backups in place. When the Windows startup entry points to the removed executable, uninstall clears that entry. Launching the reinstalled app reapplies the saved **Launch with Windows** choice. Earlier isolated testing profiles, including `%LOCALAPPDATA%\TFMChatLogger.WoodenGameplay`, remain separate. There is no automatic profile merge.
 
 The installer and application are unsigned. Keep the package private. The locally generated installer hash can be used to verify a copy.
+
+With a fresh profile, first-run approval turns on **Save chat on this PC**, **Record automatically** and **Record when Transformice is in the background**. Private saving and Windows startup remain off. Existing profiles keep their recording and Windows startup choices. If you previously withdrew consent, granting capture again leaves journal saving and both recording options off until you re-enable them.
 
 ## Shutdown diagnostics
 
@@ -30,7 +32,7 @@ Use Windows x64, PowerShell 7.4 or later, the SDK pinned in `global.json`, and a
 
 ```powershell
 ./eng/Build-PrivateRc.ps1 -Iscc 'C:\Tools\InnoSetup\ISCC.exe' `
-    -ArchiveCache './release/ocr-archives' -OutputDirectory './release/private-rc1'
+    -ArchiveCache './release/ocr-archives' -OutputDirectory './release/private-rc2'
 ```
 
 The build produces `app/TFMChatLogger.App.exe` with its `ocr/` directory and the private setup executable under `installer/`. Runtime dependency and artwork notices are staged under `app/Notices/`. [Official Inno Setup downloads](https://jrsoftware.org/isdl.php)

@@ -4,6 +4,7 @@
 #ifndef SetupOutput
   #error Supply the private setup output directory with /DSetupOutput.
 #endif
+#define ReleaseVersion "1.0.0-rc.2"
 
 #ifdef SetupQa
   #define ProductName "TFM Chat Logger Setup QA"
@@ -20,8 +21,8 @@
 [Setup]
 AppId={#ProductId}
 AppName={#ProductName}
-AppVersion=1.0.0-rc.1
-AppVerName={#ProductName} 1.0.0-rc.1
+AppVersion={#ReleaseVersion}
+AppVerName={#ProductName} {#ReleaseVersion}
 AppMutex={#InstanceMutex}
 DefaultDirName={localappdata}\Programs\{#ProductName}
 DefaultGroupName={#ProductName}
@@ -37,7 +38,7 @@ SetupIconFile=..\TFMChatLogger.App\Assets\CheeseJournal.ico
 VersionInfoVersion=1.0.0.0
 WizardStyle=modern
 OutputDir={#SetupOutput}
-OutputBaseFilename=TFMChatLogger-1.0.0-rc.1-win-x64-Setup
+OutputBaseFilename=TFMChatLogger-{#ReleaseVersion}-win-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 

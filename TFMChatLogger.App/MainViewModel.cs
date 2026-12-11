@@ -306,7 +306,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         : "I consent to visible chat capture and local OCR.";
 
     private bool OffersRecordingDefaults(AppSettings settings) =>
-        _liveTest is null && !settings.CaptureConsentWithdrawn;
+        _liveTest is null && settings is { HasAcceptedConsent: false, CaptureConsentWithdrawn: false };
 
     public bool StartWithWindows { get => _state.StartWithWindows; set
     {
@@ -349,33 +349,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
     public bool RecordTribe { get => _state.RecordTribe; set => Save(_settings.Load() with { RecordTribe = value }); }
-    public bool CanConfigurePatreonLink =>
+    public bool IsPatreonLinkAvailable =>
 #if PATREON_LINK_DISABLED
         false;
 #else
         true;
 #endif
-    public bool ShowPatreonLink
-    {
-        get => CanConfigurePatreonLink && _state.ShowPatreonLink;
-        set
-        {
-            if (!CanConfigurePatreonLink || _state.ShowPatreonLink == value) return;
-            Save(_settings.Load() with { ShowPatreonLink = value });
-            Changed();
-        }
-    }
-    public bool UseLightTheme
-    {
-        get => _state.UseLightTheme;
-        set
-        {
-            if (_state.UseLightTheme == value) return;
-            Save(_settings.Load() with { UseLightTheme = value });
-            JournalTheme.Apply(value);
-            Changed();
-        }
-    }
     public string RetentionDraft
     {
         get => _retentionDraft;
