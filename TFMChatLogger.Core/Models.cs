@@ -18,8 +18,12 @@ public sealed record RecognitionDiagnostic(string Text, TimeSpan Duration, strin
     RoomRowEvidence? RoomRows = null, ChatCaptureOutcome? CaptureOutcome = null);
 public sealed record ChatRowPosition(int Top, int Height, int FrameWidth, int FrameHeight);
 public sealed record RoomRowVisual(int Top, int Height, int FrameWidth, ulong InkFingerprint);
+public readonly record struct ChatInkBand(int Top, int Height, ulong Fingerprint);
+public sealed record ChatInkFrame(int Width, int Height, IReadOnlyList<ChatInkBand> Bands, int? TailTop);
+public readonly record struct OcrWordReading(string Text, double? Confidence);
 public sealed record RoomRowEvidence(IReadOnlySet<int> Headers, IReadOnlySet<int> Continuations,
-    IReadOnlyDictionary<int, RoomRowVisual>? VisualRows = null, IReadOnlyDictionary<int, ChatRowPosition>? Positions = null);
+    IReadOnlyDictionary<int, RoomRowVisual>? VisualRows = null, IReadOnlyDictionary<int, ChatRowPosition>? Positions = null,
+    ChatInkFrame? InkFrame = null, IReadOnlyDictionary<int, IReadOnlyList<OcrWordReading>>? WordReadings = null);
 public sealed record JournalOcrResult(string Text, RoomRowEvidence RoomRows);
 public enum ChatCaptureOutcome { Accepted, Unchanged, WindowUnavailable, PrintWindowFailed, TimedOut, BlankFrame, RegionUnverified }
 public sealed record JournalCaptureFrame(byte[]? Image, ChatCaptureOutcome Outcome);

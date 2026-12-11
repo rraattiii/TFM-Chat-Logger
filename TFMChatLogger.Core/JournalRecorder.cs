@@ -35,6 +35,7 @@ public sealed class JournalRecorder : IJournalRecorder
     private readonly IChatRecognitionService _recognition;
     private readonly IJournalStore _store;
     private readonly Action<long, long, double>? _observeCommit;
+    private readonly bool _spatialExperiment;
     private readonly ChatMessageParser _parser = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private Run? _run;
@@ -59,7 +60,7 @@ public sealed class JournalRecorder : IJournalRecorder
 
     public JournalRecorder(ISettingsStore settings, IProcessMonitor monitor, IGameSessionService sessions,
         IChatRegionCapture capture, IChatRecognitionService recognition, IJournalStore store,
-        Action<long, long, double>? observeCommit = null)
+        Action<long, long, double>? observeCommit = null, bool spatialExperiment = false)
     {
         _settings = settings;
         _sessions = sessions;
@@ -67,6 +68,7 @@ public sealed class JournalRecorder : IJournalRecorder
         _recognition = recognition;
         _store = store;
         _observeCommit = observeCommit;
+        _spatialExperiment = spatialExperiment;
         monitor.GameRunningChanged += OnGameRunningChanged;
     }
 
@@ -124,7 +126,7 @@ public sealed class JournalRecorder : IJournalRecorder
             {
                 if (_viewportSession != session.Id || _viewport is null)
                 {
-                    _viewport = new ChatViewport();
+                    _viewport = new ChatViewport(_spatialExperiment);
                     _viewportSession = session.Id;
                 }
                 run.Viewport = _viewport;
@@ -188,6 +190,7 @@ public sealed class JournalRecorder : IJournalRecorder
     private void Detach(Run run)
     {
         run.Accepting = false;
+        run.Viewport?.Spatial?.DiscardPending();
         _recognition.DiagnosticUpdated -= run.Handler;
         Volatile.Write(ref _run, null);
     }
@@ -253,6 +256,7 @@ public sealed class JournalRecorder : IJournalRecorder
         var gameAvailable = _capture.IsJournalGameAvailable;
         if (!CanRecord(settings) || !gameAvailable || !diagnostic.CaptureAvailable)
         {
+            run.Viewport?.Spatial?.DiscardPending();
             LastError = diagnostic.Error;
             if (!gameAvailable && diagnostic.RecognitionPerformed && diagnostic.Error is null)
                 RestartAfterInterruptedWrite(run);
@@ -266,7 +270,7 @@ public sealed class JournalRecorder : IJournalRecorder
             SetState(JournalRunState.OcrFailure);
             return;
         }
-        if (string.IsNullOrWhiteSpace(diagnostic.Text))
+        if (string.IsNullOrWhiteSpace(diagnostic.Text) && diagnostic.RoomRows?.InkFrame is null)
         {
             SetState(run.Viewport?.Suspended == true ? JournalRunState.HistorySuspended : JournalRunState.Recording);
             return;
@@ -292,17 +296,27 @@ public sealed class JournalRecorder : IJournalRecorder
             bottom = diagnostic.RoomRows?.Positions?.Values.MaxBy(position => position.Top);
             var confirmedAt = Volatile.Read(ref run.ConfirmedAt);
             var confirmed = confirmedAt != 0 && diagnostic.CaptureStartTick >= confirmedAt;
-            fresh = viewport.Observe(observed, bottom, confirmed, out var overlap);
-            if (confirmed && observed.Length > 0 && !viewport.Suspended)
-                Interlocked.CompareExchange(ref run.ConfirmedAt, 0, confirmedAt);
-            if (baselineOnly && fresh.Count > 0)
+            if (viewport.Spatial is { } spatial)
             {
-                viewport.SetBaseline(observed, bottom);
-                overlap += fresh.Count;
-                fresh = [];
+                fresh = spatial.Observe(diagnostic.RoomRows?.InkFrame, observed, bottom, confirmed || baselineOnly);
+                duplicates = players.Length - fresh.Count;
             }
-            duplicates = observed.Take(overlap).Count(message => message.Status == ParsingStatus.Parsed);
-            if (observed.Length > 0 && !viewport.Suspended) run.HasBaseline = true;
+            else
+            {
+                fresh = viewport.Observe(observed, bottom, confirmed, out var overlap);
+                if (baselineOnly && fresh.Count > 0)
+                {
+                    viewport.SetBaseline(observed, bottom);
+                    overlap += fresh.Count;
+                    fresh = [];
+                }
+                duplicates = observed.Take(overlap).Count(message => message.Status == ParsingStatus.Parsed);
+            }
+            var hasBaseline = viewport.Spatial is null ? observed.Length > 0 :
+                diagnostic.RoomRows?.InkFrame?.Bands.Count is > 0 and <= 80;
+            if (confirmed && hasBaseline && !viewport.Suspended)
+                Interlocked.CompareExchange(ref run.ConfirmedAt, 0, confirmedAt);
+            if (hasBaseline && !viewport.Suspended) run.HasBaseline = true;
         }
         else
         {
@@ -355,7 +369,9 @@ public sealed class JournalRecorder : IJournalRecorder
         {
             // A stopped run can keep its acknowledged prefix without dropping
             // rows that were still waiting to commit when visibility changed.
-            if (run.Viewport is { } activeViewport && fresh.Count > 0 && processed > 0)
+            if (run.Viewport?.Spatial is { } spatial)
+                spatial.Acknowledge(processed);
+            else if (run.Viewport is { } activeViewport && fresh.Count > 0 && processed > 0)
                 activeViewport.SetBaseline(observed.Take(observed.Length - fresh.Count + processed).ToArray(),
                     processed == fresh.Count ? bottom : null);
         }

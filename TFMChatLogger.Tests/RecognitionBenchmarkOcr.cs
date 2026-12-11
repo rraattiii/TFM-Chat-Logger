@@ -23,7 +23,10 @@ public static partial class Program
     private sealed record MeasuredReading(BenchmarkReading? Reading, string? Error, double Milliseconds,
         double PeakHostMiB, double? PeakOcrMiB, double HostCpuMs, double? SampledWorkerCpuMs);
 
-    private static async Task<MeasuredReading> MeasureRecognitionAsync(Bitmap original, string ocrFolder, BenchmarkTechnique method)
+    private static Task<MeasuredReading> MeasureRecognitionAsync(Bitmap original, string ocrFolder, BenchmarkTechnique method) =>
+        MeasureBenchmarkAsync(ocrFolder, () => ReadBenchmarkCropAsync(original, ocrFolder, method));
+
+    private static async Task<MeasuredReading> MeasureBenchmarkAsync(string ocrFolder, Func<Task<BenchmarkReading>> read)
     {
         using var main = Process.GetCurrentProcess();
         using var stop = new CancellationTokenSource();
@@ -63,7 +66,7 @@ public static partial class Program
         var watch = Stopwatch.StartNew();
         BenchmarkReading? result = null;
         string? error = null;
-        try { result = await ReadBenchmarkCropAsync(original, ocrFolder, method).ConfigureAwait(false); }
+        try { result = await read().ConfigureAwait(false); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException)
         {
             // Output the error category only. Child output or a filesystem path can contain private information.

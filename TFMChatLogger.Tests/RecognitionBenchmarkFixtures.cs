@@ -24,9 +24,10 @@ public static partial class Program
 
     private sealed record RenderedLine(ExpectedLine Expected, string Header, BenchmarkStyle Style);
     private sealed record Layout(string Id, int Width, int Height, int StageHeight, float FontSize, string Font,
-        double PanelTop = .666, double TextLeft = .012);
+        double PanelTop = .666, double TextLeft = .012, float? WordPadding = null);
     private sealed record VisualCase(string Id, string Layout, string Kind, Bitmap Client, Rectangle? TrustedCrop,
-        Rectangle? Composer, IReadOnlyList<ExpectedLine> Expected, bool Border = false, string? Replay = null) : IDisposable
+        Rectangle? Composer, IReadOnlyList<ExpectedLine> Expected, bool Border = false, string? Replay = null,
+        IReadOnlyList<float>? PlantedTops = null) : IDisposable
     {
         public void Dispose() => Client.Dispose();
     }
@@ -247,9 +248,11 @@ public static partial class Program
             var yText = top + Math.Max(8, layout.FontSize * .48f) + topOffset;
             var leading = layout.FontSize * 1.12f;
             var state = g.Save();
+            var planted = new List<float>();
             g.SetClip(crop);
             foreach (var line in lines)
             {
+                planted.Add(yText - crop.Top);
                 var (header, body) = Ink(line.Style);
                 using var headerInk = new SolidBrush(header);
                 using var bodyInk = new SolidBrush(body);
@@ -257,11 +260,11 @@ public static partial class Program
                 if (line.Header.Length > 0)
                 {
                     g.DrawString(line.Header, font, headerInk, xText, yText, StringFormat.GenericTypographic);
-                    xText += TextWidth(g, line.Header + " ", font);
+                    xText += TextWidth(g, line.Header + " ", font, layout.WordPadding);
                 }
                 foreach (var word in line.Expected.Body.Split(' '))
                 {
-                    var width = TextWidth(g, word + " ", font);
+                    var width = TextWidth(g, word + " ", font, layout.WordPadding);
                     if (xText + width > right - 5 && xText > left + 1) { xText = left; yText += leading; }
                     g.DrawString(word, font, bodyInk, xText, yText, StringFormat.GenericTypographic);
                     xText += width;
@@ -272,13 +275,13 @@ public static partial class Program
             if (lines.Count > 0 && yText - leading + layout.FontSize > bottom)
                 throw new InvalidOperationException($"Benchmark fixture {id} extends past the annotated message area.");
             return new VisualCase(id, layout.Id, "synthetic", client, crop, composer,
-                lines.Select(line => line.Expected).ToArray(), border, replay);
+                lines.Select(line => line.Expected).ToArray(), border, replay, planted);
         }
         catch { client.Dispose(); throw; }
     }
 
-    private static float TextWidth(Graphics g, string text, Font font) =>
-        g.MeasureString(text, font, int.MaxValue, StringFormat.GenericTypographic).Width + font.Size * .17f;
+    private static float TextWidth(Graphics g, string text, Font font, float? wordPadding = null) =>
+        g.MeasureString(text, font, int.MaxValue, StringFormat.GenericTypographic).Width + (wordPadding ?? font.Size * .17f);
 
     private static void PaintBenchmarkOrnament(Graphics g, Rectangle crop, float size)
     {

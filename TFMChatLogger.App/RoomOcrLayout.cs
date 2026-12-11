@@ -19,7 +19,7 @@ internal static partial class RoomOcrLayout
     [GeneratedRegex(@"^(?:\||\{\[?|\*~)(?<name>[\p{L}\p{M}\p{N}_*+-]{1,35}(?:#[0-9]{4})?)(?:\]|\|)$", RegexOptions.CultureInvariant)]
     private static partial Regex DamagedBrackets();
 
-    internal static JournalOcrResult Read(string tsv, Bitmap crop, CancellationToken cancellationToken)
+    internal static JournalOcrResult Read(string tsv, Bitmap crop, CancellationToken cancellationToken, bool spatialExperiment = false)
     {
         var source = tsv.Split('\n');
         if (source.Length == 0 || source[0].TrimEnd('\r') != TsvHeader)
@@ -34,13 +34,17 @@ internal static partial class RoomOcrLayout
             var text = fields[11].Replace('\t', ' ').Trim();
             if (text.Length == 0) continue;
             var box = ReadBox(fields, crop.Size);
-            words.Add((new LineKey(fields[1], string.Join("/", fields[2..4]), lineNumber), new Word(text, box)));
+            double? confidence = spatialExperiment &&
+                double.TryParse(fields[10], NumberStyles.Float, CultureInfo.InvariantCulture, out var score) &&
+                score is >= 0 and <= 100 ? score : null;
+            words.Add((new LineKey(fields[1], string.Join("/", fields[2..4]), lineNumber), new Word(text, box, confidence)));
         }
 
         var transcript = new List<string>();
         var headers = new HashSet<int>();
         var continuations = new HashSet<int>();
         var positions = new Dictionary<int, ChatRowPosition>();
+        var readings = spatialExperiment ? new Dictionary<int, IReadOnlyList<OcrWordReading>>() : null;
         var visual = new List<(int Index, Rectangle Bounds, RoomPalette Palette)>();
         (Rectangle Bounds, LineKey Key, RoomPalette Palette)? wrapFrom = null;
         foreach (var group in words.GroupBy(row => row.Key))
@@ -49,6 +53,7 @@ internal static partial class RoomOcrLayout
             var line = group.Select(row => row.Word).ToArray();
             var index = transcript.Count;
             transcript.Add(string.Join(" ", line.Select(word => word.Text)));
+            readings?.Add(index, line.Select(word => new OcrWordReading(word.Text, word.Confidence)).ToArray());
             if (line.Any(word => word.Bounds.IsEmpty) ||
                 line.Zip(line.Skip(1)).Any(pair => pair.First.Bounds.Left >= pair.Second.Bounds.Left))
             {
@@ -100,7 +105,8 @@ internal static partial class RoomOcrLayout
             wrapFrom = palette is { } verified && crop.Width - bounds.Right <= bounds.Height * 3
                 ? (bounds, group.Key, verified) : null;
         }
-        return new(string.Join("\n", transcript), new(headers, continuations, ReadVisualRows(crop, visual, cancellationToken), positions));
+        return new(string.Join("\n", transcript), new(headers, continuations, ReadVisualRows(crop, visual, cancellationToken), positions,
+            spatialExperiment ? ChatInkBands.Read(crop, cancellationToken) : null, readings));
     }
 
     private static bool AdjacentLine(LineKey previous, Rectangle before, LineKey current, Rectangle after)
@@ -237,7 +243,7 @@ internal static partial class RoomOcrLayout
     private static bool IsOtherText(Color c) => IsNonRoomInk(c) || IsRoomName(c) ||
         c.G >= 100 && c.B - c.R >= 29 && c.B - c.G >= 31;
 
-    private readonly record struct Word(string Text, Rectangle Bounds);
+    private readonly record struct Word(string Text, Rectangle Bounds, double? Confidence);
     private readonly record struct LineKey(string Page, string Paragraph, int Number);
     private readonly record struct BracketStroke(int X, int Top, int Bottom);
     private enum RoomPalette { Lavender, ShamanCyan }

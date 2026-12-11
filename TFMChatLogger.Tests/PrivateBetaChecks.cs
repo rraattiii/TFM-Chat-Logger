@@ -44,7 +44,7 @@ public static partial class Program
         await recorder.StopAsync();
     }
 
-    private static async Task ExercisePrivateBetaWindowAsync(string ocrFolder, string output)
+    private static async Task ExercisePrivateBetaWindowAsync(string ocrFolder, string output, bool spatialExperiment)
     {
         using var db = new SqliteDatabase(Path.Combine(output, "beta-fixture.db"));
         var settings = new SqliteSettingsStore(db);
@@ -84,13 +84,15 @@ public static partial class Program
                 if (accepted.Contains(OfflineChatWindow.DraftPoint(client.Size))) Interlocked.Increment(ref draftCrops);
             }
         }, (window, pid) => pid == Environment.ProcessId && window == admittedWindow);
-        var engine = new TesseractOcrEngine(ocrFolder, (elapsed, success) => { if (success) times.Enqueue(elapsed); });
+        var engine = new TesseractOcrEngine(ocrFolder, (elapsed, success) => { if (success) times.Enqueue(elapsed); },
+            spatialExperiment);
         var recognition = new ChatRecognitionService(settings, capture, engine);
         recognition.DiagnosticUpdated += (_, diagnostic) =>
         {
             if (diagnostic.RecognitionPerformed && diagnostic.Error is null) contents.Enqueue(diagnostic.Text);
         };
-        var recorder = new JournalRecorder(settings, monitor, sessions, capture, recognition, store);
+        var recorder = new JournalRecorder(settings, monitor, sessions, capture, recognition, store,
+            spatialExperiment: spatialExperiment);
         var controller = new AutomaticJournalController(settings, monitor, sessions, capture, recognition, recorder);
         var browser = new ConversationBrowserViewModel(store);
         var vm = new MainViewModel(settings, monitor, sessions, new FakeStartup(), recognition, recorder, store, browser,
@@ -140,11 +142,14 @@ public static partial class Program
             using (var graphics = Graphics.FromImage(blank)) graphics.Clear(Color.Black);
             var beforeInvalid = times.Count;
             fixture.SetFrame(blank);
-            await WaitForOfflineAsync(() => recorder.Diagnostics.CaptureOutcome == ChatCaptureOutcome.BlankFrame, TimeSpan.FromSeconds(9));
+            // The callback publishes the capture outcome before it updates the recording state.
+            await WaitForOfflineAsync(() => recorder.Diagnostics.CaptureOutcome == ChatCaptureOutcome.BlankFrame &&
+                recorder.IsSuspended, TimeSpan.FromSeconds(9));
             Require("A successful native paint can return a blank game frame", times.Count == beforeInvalid && recorder.IsSuspended);
 
             fixture.SetNoChatScene();
-            await WaitForOfflineAsync(() => recorder.Diagnostics.CaptureOutcome == ChatCaptureOutcome.RegionUnverified, TimeSpan.FromSeconds(9));
+            await WaitForOfflineAsync(() => recorder.Diagnostics.CaptureOutcome == ChatCaptureOutcome.RegionUnverified &&
+                recorder.IsSuspended, TimeSpan.FromSeconds(9));
             Require("A nonblank client can lack a verified chat region", times.Count == beforeInvalid && recorder.IsSuspended);
 
             Paint("Anchor first", "Anchor second", "ALPHA hello", "BRAVO covered");

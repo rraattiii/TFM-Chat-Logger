@@ -15,7 +15,8 @@ public static partial class Program
 {
     private sealed record OfflineCheck(string Name, bool Passed, string Detail);
 
-    private static Task RunOfflineWindowSuiteAsync(string ocrFolder, string evidenceParent, bool reviewUi, bool privateBeta = false)
+    private static Task RunOfflineWindowSuiteAsync(string ocrFolder, string evidenceParent, bool reviewUi, bool privateBeta = false,
+        bool spatialExperiment = false)
     {
         Directory.CreateDirectory(evidenceParent);
         if (File.GetAttributes(evidenceParent).HasFlag(FileAttributes.ReparsePoint))
@@ -39,7 +40,7 @@ public static partial class Program
                 {
                     try
                     {
-                        if (privateBeta) await ExercisePrivateBetaWindowAsync(ocrFolder, output);
+                        if (privateBeta) await ExercisePrivateBetaWindowAsync(ocrFolder, output, spatialExperiment);
                         else await ExerciseOfflineWindowAsync(ocrFolder, output, reviewUi, app);
                         completed.TrySetResult();
                         app.Shutdown();

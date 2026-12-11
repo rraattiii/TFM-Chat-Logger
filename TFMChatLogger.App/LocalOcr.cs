@@ -337,11 +337,13 @@ public sealed class TesseractOcrEngine : IJournalOcrEngine
 {
     private readonly string _directory;
     private readonly Action<double, bool>? _observeOcr;
+    private readonly bool _spatialExperiment;
     public TesseractOcrEngine() : this(Path.Combine(AppContext.BaseDirectory, "ocr")) { }
-    internal TesseractOcrEngine(string directory, Action<double, bool>? observeOcr = null)
+    internal TesseractOcrEngine(string directory, Action<double, bool>? observeOcr = null, bool spatialExperiment = false)
     {
         _directory = Path.GetFullPath(directory);
         _observeOcr = observeOcr;
+        _spatialExperiment = spatialExperiment;
     }
 
     public string Status => File.Exists(Path.Combine(_directory, "tesseract.exe"))
@@ -357,7 +359,7 @@ public sealed class TesseractOcrEngine : IJournalOcrEngine
         cancellationToken.ThrowIfCancellationRequested();
         using var stream = new MemoryStream(png, writable: false);
         using var crop = new Bitmap(stream);
-        return RoomOcrLayout.Read(layout, crop, cancellationToken);
+        return RoomOcrLayout.Read(layout, crop, cancellationToken, _spatialExperiment);
     }
 
     private async Task<string> ReadAsync(byte[] png, bool locateWords, CancellationToken cancellationToken)

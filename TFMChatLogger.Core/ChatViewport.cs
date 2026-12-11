@@ -1,7 +1,7 @@
 namespace TFMChatLogger.Core;
 
 /// <summary>Admits only a position-supported append to the last live viewport.</summary>
-internal sealed class ChatViewport
+internal sealed class ChatViewport(bool spatialExperiment = false)
 {
     private const int MaximumRows = 80;
     private const int PositionTolerance = 2;
@@ -9,8 +9,9 @@ internal sealed class ChatViewport
     private ChatRowPosition? _liveBottom;
     private enum Hold { None, Uncertain, ReverseScroll }
     private volatile Hold _hold;
-    internal bool Suspended => _hold != Hold.None;
-    internal string? RejectionReason => _hold switch
+    internal SpatialChatViewport? Spatial { get; } = spatialExperiment ? new() : null;
+    internal bool Suspended => Spatial?.Suspended ?? _hold != Hold.None;
+    internal string? RejectionReason => Spatial is { } spatial ? spatial.RejectionReason : _hold switch
     {
         Hold.ReverseScroll => "Earlier chat moved down in the viewport. Return to the newest messages.",
         Hold.Uncertain => "The OCR rows could not be aligned with the last live chat.",

@@ -33,15 +33,41 @@ public static partial class Program
     {
         try
         {
-            if (args.Length == 3 && (args[0] is "--offline-window-suite" or "--offline-window-suite-review" or "--private-beta-window-suite"))
+            if (args is ["--benchmark-validity-export", var authorizedManifest, var fixtureFolder])
+            {
+                await ExportValidityFixturesAsync(Path.GetFullPath(authorizedManifest), Path.GetFullPath(fixtureFolder));
+                return 0;
+            }
+            if (args is ["--benchmark-validity-export", var syntheticFolder])
+            {
+                await ExportValidityFixturesAsync(null, Path.GetFullPath(syntheticFolder));
+                return 0;
+            }
+            if (args is ["--benchmark-validity-run", var inputs, var validityOcr, var validityOutput, var variant])
+            {
+                await AuditValidityAsync(Path.GetFullPath(inputs), Path.GetFullPath(validityOcr), Path.GetFullPath(validityOutput), variant);
+                return 0;
+            }
+            if (args.Length == 3 && (args[0] is "--offline-window-suite" or "--offline-window-suite-review" or
+                "--private-beta-window-suite" or "--spatial-window-suite"))
             {
                 await RunOfflineWindowSuiteAsync(Path.GetFullPath(args[1]), Path.GetFullPath(args[2]),
-                    reviewUi: args[0] == "--offline-window-suite-review", privateBeta: args[0] == "--private-beta-window-suite");
+                    reviewUi: args[0] == "--offline-window-suite-review",
+                    privateBeta: args[0] is "--private-beta-window-suite" or "--spatial-window-suite",
+                    spatialExperiment: args[0] == "--spatial-window-suite");
                 return 0;
             }
             if (args is ["--gameplay-fixtures", var folder, var output])
             {
                 await MeasureGameplayFixturesAsync(Path.GetFullPath(folder), Path.GetFullPath(output));
+                return 0;
+            }
+            if (args is [var spatialCommand, var mode, var spatialOcr, var spatialReport] &&
+                spatialCommand is "--spatial-recognition" or "--spatial-controlled" &&
+                mode is "baseline" or "pixels")
+            {
+                await MeasureSpatialRecognitionAsync(Path.GetFullPath(spatialOcr), Path.GetFullPath(spatialReport),
+                    mode == "pixels", spatialCommand == "--spatial-controlled");
                 return 0;
             }
             if (args.Length == 3 && args[0] is "--room-format-fixtures" or "--shaman-format-fixtures")
