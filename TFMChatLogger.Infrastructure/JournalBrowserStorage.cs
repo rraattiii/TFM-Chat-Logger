@@ -29,15 +29,14 @@ public sealed partial class SqliteJournalStore
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        var latestTime = _recoveryEnabled ? "COALESCE(RecoveryEstimate,RecoveryAnchorAt,ObservedAt)" : "ObservedAt";
         command.CommandText = $"""
             WITH ranked AS (
               SELECT {ConversationKeySql("")} AS ConversationKey, Channel, {SenderSql("")} AS Sender,
                 {ConversationUsernameSql("")} AS ConversationUsername,
-                Message, {latestTime} AS ObservedAt,
+                Message, ObservedAt,
                 COUNT(*) OVER (PARTITION BY {ConversationKeySql("")}) AS MessageCount,
                 SUM(IsBookmarked) OVER (PARTITION BY {ConversationKeySql("")}) AS BookmarkedCount,
-                ROW_NUMBER() OVER (PARTITION BY {ConversationKeySql("")} ORDER BY {MessageOrderSql("", true)}) AS RowNumber
+                ROW_NUMBER() OVER (PARTITION BY {ConversationKeySql("")} ORDER BY julianday(ObservedAt) DESC, Id DESC) AS RowNumber
               FROM JournalMessages)
             SELECT r.ConversationKey,r.Channel,r.Sender,r.ConversationUsername,r.Message,r.ObservedAt,
               r.MessageCount,COALESCE(f.IsFavorite,0),r.BookmarkedCount
@@ -72,9 +71,6 @@ public sealed partial class SqliteJournalStore
         var page = Math.Max(0, query.Page);
         var size = Math.Clamp(query.PageSize, 1, 500);
         using var connection = Open();
-        using var transaction = connection.BeginTransaction(deferred: true);
-        var searchableTime = _recoveryEnabled
-            ? "(CASE WHEN m.RecoveredAt IS NULL THEN m.ObservedAt ELSE m.RecoveryEstimate END)" : "m.ObservedAt";
         var where = $"""
             WHERE ($key IS NULL OR {ConversationKeySql("m.")}=$key)
               AND ($text='' OR unicode_contains(m.Sender,$text)
@@ -83,21 +79,19 @@ public sealed partial class SqliteJournalStore
                 OR unicode_contains(m.ConversationUsername,$text)
                 OR unicode_contains(m.Message,$text)
                 OR unicode_contains(m.OriginalRecognizedText,$text))
-              AND ($from IS NULL OR julianday({searchableTime})>=julianday($from))
-              AND ($to IS NULL OR julianday({searchableTime})<julianday($to))
+              AND ($from IS NULL OR julianday(m.ObservedAt)>=julianday($from))
+              AND ($to IS NULL OR julianday(m.ObservedAt)<julianday($to))
               AND ($channel IS NULL OR m.Channel=$channel)
               AND ($direction IS NULL OR m.Direction=$direction)
               AND ($bookmarked=0 OR m.IsBookmarked=1)
             """;
         using var count = connection.CreateCommand();
-        count.Transaction = transaction;
         count.CommandText = "SELECT COUNT(*) FROM JournalMessages m " + where;
         Bind(count, query);
         var total = Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture);
         using var rows = connection.CreateCommand();
-        rows.Transaction = transaction;
         rows.CommandText = "SELECT m.* FROM JournalMessages m " + where +
-            $" ORDER BY {MessageOrderSql("m.", true)} LIMIT $size OFFSET $offset";
+            " ORDER BY julianday(m.ObservedAt) DESC,m.Id DESC LIMIT $size OFFSET $offset";
         Bind(rows, query);
         rows.Parameters.AddWithValue("$size", size);
         rows.Parameters.AddWithValue("$offset", checked(page * size));
@@ -185,7 +179,6 @@ public sealed partial class SqliteJournalStore
         command.Parameters.AddWithValue("$id", messageId);
         var count = command.ExecuteNonQuery();
         RemoveOrphanedFavorites(connection, transaction);
-        if (_recoveryEnabled && count > 0) AdvanceRoomRecoveryBoundary(connection, transaction);
         if (count > 0) RequireFreshCaptureBaseline(connection, transaction);
         transaction.Commit();
         return count;
@@ -219,7 +212,6 @@ public sealed partial class SqliteJournalStore
         favorite.CommandText = "DELETE FROM ConversationFavorites WHERE ConversationKey=$key";
         favorite.Parameters.AddWithValue("$key", conversationKey);
         favorite.ExecuteNonQuery();
-        if (_recoveryEnabled && count > 0) AdvanceRoomRecoveryBoundary(connection, transaction);
         if (count > 0) RequireFreshCaptureBaseline(connection, transaction);
         transaction.Commit();
         return count;

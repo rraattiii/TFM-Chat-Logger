@@ -107,11 +107,7 @@ public partial class App : System.Windows.Application
         _database = new SqliteDatabase(gameplayDatabase ?? betaDatabase ?? _smokePath);
         var settings = new SqliteSettingsStore(_database);
         var sessions = new SqliteGameSessionStore(_database);
-        var journalStore = new SqliteJournalStore(_database, BackupValidationWorker.Verify
-#if ROOM_RECOVERY_GAMEPLAY
-            , enableRoomRecovery: true
-#endif
-        );
+        var journalStore = new SqliteJournalStore(_database, BackupValidationWorker.Verify);
         if (showcase) ReviewFixture.Seed(settings, sessions, journalStore);
         JournalTheme.Apply(settings.Load().UseLightTheme);
         var reviewGame = showcase ? new ReviewFixture.OfflineGame() : null;
@@ -128,11 +124,7 @@ public partial class App : System.Windows.Application
         _recognition = new ChatRecognitionService(settings, capture, engine);
 #if GAMEPLAY_VERIFICATION_BUILD
         _recognition.DiagnosticUpdated += (_, diagnostic) => gameplay.Recognized(diagnostic);
-        _journal = new JournalRecorder(settings, _monitor, _sessionService, capture, _recognition, journalStore, gameplay.Saved
-#if ROOM_RECOVERY_GAMEPLAY
-            , roomRecoveryStore: journalStore
-#endif
-        );
+        _journal = new JournalRecorder(settings, _monitor, _sessionService, capture, _recognition, journalStore, gameplay.Saved);
         _journal.StateChanged += (_, _) => gameplay.State(_journal);
 #else
         _journal = new JournalRecorder(settings, _monitor, _sessionService, capture, _recognition, journalStore);

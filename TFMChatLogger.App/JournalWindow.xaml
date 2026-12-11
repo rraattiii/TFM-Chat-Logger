@@ -4,7 +4,7 @@
 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Conversation" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox x:Name="JournalConversationFilter" ItemsSource="{Binding Conversations, Mode=OneWay}" SelectedItem="{Binding SelectedConversation, Mode=TwoWay}" Width="220"/><Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="12,0,0,0"/></StackPanel>
 <DataGrid Grid.Row="2" ItemsSource="{Binding Messages, Mode=OneWay}" SelectedItem="{Binding SelectedMessage, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="{DynamicResource ControlBrush}" Foreground="{DynamicResource TextBrush}">
 <DataGrid.Columns>
-<DataGridTextColumn Header="Time" Binding="{Binding ObservedTimeLabel, Mode=OneWay}" Width="155"/>
+<DataGridTextColumn Header="Observed" Binding="{Binding ObservedAt, Mode=OneWay, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="145"/>
 <DataGridTextColumn Header="Sender" Binding="{Binding DisplaySender, Mode=OneWay}" Width="110"/>
 <DataGridTextColumn Header="Recipient" Binding="{Binding Recipient, Mode=OneWay}" Width="110"/>
 <DataGridTextColumn Header="Message" Binding="{Binding Message, Mode=OneWay}" Width="*"/>

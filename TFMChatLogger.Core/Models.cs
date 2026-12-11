@@ -68,18 +68,11 @@ public interface IStartupManager { void SetEnabled(bool enabled); }
 public interface IChatMessageStore { long Add(ChatMessage message); IReadOnlyList<ChatMessage> GetForSession(long sessionId); }
 public interface IGameSessionStore { long Add(GameSession session); void End(long id, DateTimeOffset endedAt); IReadOnlyList<GameSession> GetAll(); }
 public enum RecipientSource { Unknown, Visible, ManuallyAssociated }
-public sealed record RecoveredMessageTime(DateTimeOffset RecoveredAt, DateTimeOffset? EstimatedAt, DateTimeOffset AnchorObservedAt);
 public sealed record JournalMessage(long Id, long SessionId, string? Sender, string? Recipient, string Message,
     DateTimeOffset ObservedAt, ChatChannel? Channel, ChatDirection? Direction, ParsingStatus RecognitionStatus,
     string? ConversationUsername, RecipientSource RecipientSource, string EvidenceKey,
-    string? OriginalRecognizedText = null, bool IsBookmarked = false, bool IsCorrected = false, string? CorrectedSender = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    RecoveredMessageTime? Recovery = null)
+    string? OriginalRecognizedText = null, bool IsBookmarked = false, bool IsCorrected = false, string? CorrectedSender = null)
 {
-    [System.Text.Json.Serialization.JsonIgnore]
-    public string ObservedTimeLabel => Recovery is null ? ObservedAt.ToLocalTime().ToString("g") :
-        Recovery.EstimatedAt is { } estimate ? $"{estimate.ToLocalTime():g} (estimated)" : "Time unknown";
-
     [System.Text.Json.Serialization.JsonIgnore]
     public string? DisplaySender => CorrectedSender ?? Sender;
 

@@ -134,8 +134,7 @@ internal sealed class GameplayVerificationSession : IDisposable
         {
             state = journal.State.ToString(), resumePending = journal.IsResumingLatestChat, historyHeld = journal.NeedsLatestChat,
             d.CaptureCount, d.SuccessfulOcrCount, d.ParsedMessageCount,
-            d.RejectedMessageCount, d.DuplicateCount, d.SavedMessageCount, d.RecoveredMessageCount, d.RecoveryStorageFailed,
-            d.HistoryHoldKind,
+            d.RejectedMessageCount, d.DuplicateCount, d.SavedMessageCount,
             hasError = d.LastRecordingError is not null
         });
     }

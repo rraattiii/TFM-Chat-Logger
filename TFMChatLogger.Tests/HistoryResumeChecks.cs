@@ -68,6 +68,19 @@ public static partial class Program
                 Check(recorder.NeedsLatestChat && Saved("new message", "new after Resume"),
                     "genuine reverse scrolling still holds and writes no historical rows");
                 recorder.ConfirmLatestChat();
+                Emit([("latest visible after old anchors left", 35)]);
+                Check(!recorder.IsResumingLatestChat && !recorder.NeedsLatestChat &&
+                    recorder.State == JournalRunState.Recording && Saved("new message", "new after Resume"),
+                    "a readable live view without any old anchors completes Resume without saving its baseline rows");
+                Emit([("latest visible after old anchors left", 35)]);
+                Check(Saved("new message", "new after Resume"), "repeating the new baseline does not import it");
+                Emit([("latest visible after old anchors left", 35), ("rapid repeat", 55), ("rapid repeat", 75)]);
+                Check(Saved("new message", "new after Resume", "rapid repeat", "rapid repeat"),
+                    "recording saves both rapid submissions after the fresh baseline");
+                Emit([("older history", 35), ("latest visible after old anchors left", 55), ("rapid repeat", 75)]);
+                Check(recorder.NeedsLatestChat && Saved("new message", "new after Resume", "rapid repeat", "rapid repeat"),
+                    "fresh-baseline Resume keeps reverse-scroll protection for later browsing");
+                recorder.ConfirmLatestChat();
                 await recorder.StopAsync();
                 Check(!recorder.IsResumingLatestChat, "an explicit stop cancels an outstanding resume authorization");
             }

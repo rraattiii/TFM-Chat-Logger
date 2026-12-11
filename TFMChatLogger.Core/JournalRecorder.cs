@@ -8,8 +8,7 @@ namespace TFMChatLogger.Core;
 public sealed record JournalRecordingDiagnostics(
     long CaptureCount = 0, long SuccessfulOcrCount = 0, long ParsedMessageCount = 0,
     long RejectedMessageCount = 0, long DuplicateCount = 0, long SavedMessageCount = 0,
-    string? LastRecordingError = null, string? LastRejectionReason = null, ChatCaptureOutcome? CaptureOutcome = null,
-    long RecoveredMessageCount = 0, bool RecoveryStorageFailed = false, string? HistoryHoldKind = null);
+    string? LastRecordingError = null, string? LastRejectionReason = null, ChatCaptureOutcome? CaptureOutcome = null);
 
 public enum JournalRunState { Stopped, Starting, WaitingForGame, ChatUnavailable, Recording, OcrFailure, StorageFailure, Stopping, HistorySuspended }
 
@@ -37,14 +36,12 @@ public sealed class JournalRecorder : IJournalRecorder
     private readonly IChatRecognitionService _recognition;
     private readonly IJournalStore _store;
     private readonly Action<long, long, double>? _observeCommit;
-    private readonly IRoomRecoveryStore? _roomRecoveryStore;
     private readonly ChatMessageParser _parser = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private Run? _run;
     private int _phase;
     private int _ignoreNextSnapshot;
     private volatile ChatViewport? _viewport;
-    private RoomRecovery? _recoveryAfterFocusLoss;
     private JournalRecordingDiagnostics _diagnostics = new();
 
     private sealed class Run(long sessionId)
@@ -56,13 +53,12 @@ public sealed class JournalRecorder : IJournalRecorder
         internal bool HasBaseline;
         internal bool RequireBaseline;
         internal ChatViewport? Viewport;
-        internal RoomRecovery? Recovery;
         internal EventHandler<RecognitionDiagnostic>? Handler;
     }
 
     public JournalRecorder(ISettingsStore settings, IProcessMonitor monitor, IGameSessionService sessions,
         IChatRegionCapture capture, IChatRecognitionService recognition, IJournalStore store,
-        Action<long, long, double>? observeCommit = null, IRoomRecoveryStore? roomRecoveryStore = null)
+        Action<long, long, double>? observeCommit = null)
     {
         _settings = settings;
         _sessions = sessions;
@@ -70,7 +66,6 @@ public sealed class JournalRecorder : IJournalRecorder
         _recognition = recognition;
         _store = store;
         _observeCommit = observeCommit;
-        _roomRecoveryStore = roomRecoveryStore;
         monitor.GameRunningChanged += OnGameRunningChanged;
     }
 
@@ -129,15 +124,8 @@ public sealed class JournalRecorder : IJournalRecorder
             var run = startingRun = new Run(session.Id);
             if (_capture is IAutomaticChatRegionCapture { HasViewportEvidence: true })
             {
-                if (_viewport?.SessionId != session.Id) _viewport = new ChatViewport(session.Id,
-                    reconcileHeldRoom: _roomRecoveryStore is not null);
+                if (_viewport?.SessionId != session.Id) _viewport = new ChatViewport(session.Id);
                 run.Viewport = _viewport;
-                if (_roomRecoveryStore is not null)
-                {
-                    if (_viewport.HasUncertainHold) run.Recovery = _recoveryAfterFocusLoss;
-                    run.Recovery ??= new RoomRecovery(_roomRecoveryStore, recent.Count == 0 ? 0 : recent.Max(row => row.Id));
-                    _recoveryAfterFocusLoss = null;
-                }
             }
             run.RequireBaseline = requireBaseline || Volatile.Read(ref _ignoreNextSnapshot) != 0;
             run.Tracker.Seed(recent.Select(AsParsed).ToArray());
@@ -172,22 +160,16 @@ public sealed class JournalRecorder : IJournalRecorder
     public Task StopAsync()
     {
         _viewport?.CancelResume();
-        return StopOwnedAsync(null, JournalRunState.Stopped, stopRecognition: true, discardViewport: _roomRecoveryStore is not null);
+        return StopOwnedAsync(null, JournalRunState.Stopped, stopRecognition: true);
     }
 
-    private async Task StopOwnedAsync(Run? expected, JournalRunState endState, bool stopRecognition, bool discardViewport = false)
+    private async Task StopOwnedAsync(Run? expected, JournalRunState endState, bool stopRecognition)
     {
         await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
             var run = _run;
-            if (expected is not null && !ReferenceEquals(run, expected)) return;
-            if (discardViewport)
-            {
-                _viewport = null;
-                _recoveryAfterFocusLoss = null;
-            }
-            if (run is null) return;
+            if (run is null || expected is not null && !ReferenceEquals(run, expected)) return;
             run.Accepting = false;
             if (endState is not JournalRunState.StorageFailure) SetState(JournalRunState.Stopping);
             try
@@ -276,17 +258,9 @@ public sealed class JournalRecorder : IJournalRecorder
             return;
         }
         var gameAvailable = _capture.IsJournalGameAvailable;
-        if (!settings.RecordRoom) run.Recovery?.ResetEvidence(interrupted: true);
-        var authorized = CanRecord(settings);
-        if (!authorized || !gameAvailable || !diagnostic.CaptureAvailable)
+        if (!CanRecord(settings) || !gameAvailable || !diagnostic.CaptureAvailable)
         {
-            if (!authorized || run.Viewport?.HasUncertainHold != true)
-                run.Recovery?.ResetEvidence(interrupted: true);
-            if (!authorized)
-            {
-                if (_roomRecoveryStore is not null) run.Viewport?.Reset();
-                else run.Viewport?.CancelResume();
-            }
+            if (!CanRecord(settings)) run.Viewport?.CancelResume();
             LastError = diagnostic.Error;
             if (!gameAvailable && diagnostic.RecognitionPerformed && diagnostic.Error is null)
                 RestartAfterInterruptedWrite(run);
@@ -297,7 +271,6 @@ public sealed class JournalRecorder : IJournalRecorder
         LastError = diagnostic.Error;
         if (diagnostic.Error is not null)
         {
-            if (run.Viewport?.HasUncertainHold != true) run.Recovery?.ResetEvidence();
             SetState(JournalRunState.OcrFailure);
             return;
         }
@@ -305,7 +278,6 @@ public sealed class JournalRecorder : IJournalRecorder
         if (resumeAt != 0 && (!diagnostic.RecognitionPerformed || diagnostic.CaptureStartTick < resumeAt)) return;
         if (string.IsNullOrWhiteSpace(diagnostic.Text))
         {
-            if (diagnostic.RecognitionPerformed && run.Viewport?.HasUncertainHold != true) run.Recovery?.ResetEvidence();
             if (resumeAt != 0 && run.Viewport!.RetryResume(resumeAt)) _recognition.InvalidateFrame();
             SetState(run.Viewport?.Suspended == true ? JournalRunState.HistorySuspended : JournalRunState.Recording);
             return;
@@ -322,8 +294,6 @@ public sealed class JournalRecorder : IJournalRecorder
         IReadOnlyList<ParsedChatMessage> fresh;
         var observed = players;
         ChatRowPosition? bottom = null;
-        bool connectedResume = false;
-        bool preserveRecoveryEvidence = false;
         if (run.Viewport is { } viewport)
         {
             // Positioned system notifications can connect two views even when
@@ -352,19 +322,12 @@ public sealed class JournalRecorder : IJournalRecorder
             resumeAt = viewport.ResumeAt;
             if (resumeAt != 0 && (!diagnostic.RecognitionPerformed || diagnostic.CaptureStartTick < resumeAt)) return;
             var confirmed = resumeAt != 0;
-            fresh = viewport.Observe(observed, bottom, confirmed, allowRoomCatchup: run.Recovery?.CanJoinHeldInterval == true,
-                out var overlap, out connectedResume);
+            fresh = viewport.Observe(observed, bottom, confirmed, out var overlap);
             if (confirmed)
             {
-                if (observed.Length > 0 && !viewport.Suspended)
-                {
-                    viewport.FinishResume(resumeAt);
-                    if (!connectedResume) run.Recovery?.ResetEvidence(interrupted: true);
-                }
+                if (observed.Length > 0 && !viewport.Suspended) viewport.FinishResume(resumeAt);
                 else if (viewport.RetryResume(resumeAt)) _recognition.InvalidateFrame();
             }
-            if (viewport.ReverseScrollHeld) run.Recovery?.ResetEvidence(interrupted: true);
-            preserveRecoveryEvidence = viewport.HasUncertainHold || connectedResume;
             if (baselineOnly && fresh.Count > 0)
             {
                 viewport.SetBaseline(observed, bottom);
@@ -382,10 +345,8 @@ public sealed class JournalRecorder : IJournalRecorder
             fresh = run.Tracker.Accept(new ChatParseResult(players, 0));
             duplicates = run.Tracker.DuplicateCount - before;
         }
-        Volatile.Write(ref _diagnostics, Diagnostics with { HistoryHoldKind = run.Viewport?.HoldKind });
         SetState(run.Viewport?.Suspended == true ? JournalRunState.HistorySuspended : JournalRunState.Recording);
         var processed = 0;
-        var savedRoom = false;
         try
         {
             for (var index = 0; index < fresh.Count; index++)
@@ -402,8 +363,7 @@ public sealed class JournalRecorder : IJournalRecorder
                 var message = fresh[index];
                 // A multiline entry can survive a mid-snapshot preference change only if every
                 // continuation was admitted using visual room evidence instead of indentation.
-                if (connectedResume && !RoomRecovery.VerifiedRoom(message) ||
-                    !Allowed(message, current) || message.HasUnverifiedContinuation &&
+                if (!Allowed(message, current) || message.HasUnverifiedContinuation &&
                     !(current.RecordRoom && current.RecordPrivate && current.RecordTribe))
                 {
                     processed++;
@@ -416,7 +376,6 @@ public sealed class JournalRecorder : IJournalRecorder
                 processed++;
                 if (outcome.Inserted)
                 {
-                    savedRoom |= message.Channel == ChatChannel.Room;
                     if (diagnostic.CaptureStartTick != 0)
                         _observeCommit?.Invoke(diagnostic.CaptureStartTick, outcome.Id,
                             System.Diagnostics.Stopwatch.GetElapsedTime(diagnostic.CaptureStartTick).TotalMilliseconds);
@@ -432,32 +391,6 @@ public sealed class JournalRecorder : IJournalRecorder
             if (run.Viewport is { } activeViewport && fresh.Count > 0 && processed > 0)
                 activeViewport.SetBaseline(observed.Take(observed.Length - fresh.Count + processed).ToArray(),
                     processed == fresh.Count ? bottom : null);
-        }
-        if (run.Recovery is { } recovery && diagnostic.RecognitionPerformed)
-        {
-            bool CaptureStillAllowed() => run.Accepting && run.Viewport is { Suspended: false, ResumeAt: 0 } &&
-                _sessions.CurrentSession?.Id == run.SessionId && _capture.IsJournalGameAvailable;
-            try
-            {
-                var recovered = recovery.Observe(run.SessionId, diagnostic, observed,
-                    !baselineOnly && (resumeAt == 0 || connectedResume) && savedRoom && processed == fresh.Count,
-                    preserveRecoveryEvidence, CaptureStillAllowed);
-                if (recovered != 0)
-                {
-                    counts = Diagnostics;
-                    Volatile.Write(ref _diagnostics, counts with
-                    {
-                        SavedMessageCount = counts.SavedMessageCount + recovered,
-                        RecoveredMessageCount = counts.RecoveredMessageCount + recovered
-                    });
-                }
-            }
-            catch (Exception)
-            {
-                // Keep ordinary recording available if experimental storage fails.
-                run.Recovery = null;
-                Volatile.Write(ref _diagnostics, Diagnostics with { RecoveryStorageFailed = true });
-            }
         }
         counts = Diagnostics;
         Volatile.Write(ref _diagnostics, counts with
@@ -484,8 +417,6 @@ public sealed class JournalRecorder : IJournalRecorder
     {
         // The frame hash and snapshot tracker can already contain rows that
         // were not committed. Restart with the journal's persisted snapshot.
-        if (run.Viewport?.HasUncertainHold == true)
-            _recoveryAfterFocusLoss = run.Recovery;
         run.Accepting = false;
         _ = StopOwnedAsync(run, JournalRunState.WaitingForGame, stopRecognition: true);
     }

@@ -6,14 +6,13 @@ namespace TFMChatLogger.Infrastructure;
 
 internal static class JournalSchema
 {
-    internal const int CurrentVersion = 4;
-    private const int StableVersion = 3;
+    internal const int CurrentVersion = 3;
     public static void Migrate(SqliteConnection connection)
     {
         using var versionCommand = connection.CreateCommand();
         versionCommand.CommandText = "PRAGMA user_version";
         var version = Convert.ToInt32(versionCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-        if (version >= StableVersion) return;
+        if (version >= CurrentVersion) return;
         if (version < 1)
         {
         using var transaction = connection.BeginTransaction();
@@ -76,18 +75,14 @@ internal static class JournalSchema
     }
 }
 
-public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomRecoveryStore
+public sealed partial class SqliteJournalStore : IJournalBrowserStore
 {
     private readonly string _path;
     private readonly Action<byte[]>? _validateBackup;
-    private readonly bool _recoveryEnabled;
-    public bool RoomRecoveryEnabled => _recoveryEnabled;
-    public SqliteJournalStore(SqliteDatabase database, Action<byte[]>? validateBackup = null, bool enableRoomRecovery = false)
+    public SqliteJournalStore(SqliteDatabase database, Action<byte[]>? validateBackup = null)
     {
         _path = database.Path;
         _validateBackup = validateBackup;
-        _recoveryEnabled = enableRoomRecovery;
-        if (_recoveryEnabled) InitializeRoomRecovery();
     }
 
     private SqliteConnection Open()
@@ -143,7 +138,7 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT * FROM JournalMessages ORDER BY {MessageOrderSql("", false)}";
+        command.CommandText = "SELECT * FROM JournalMessages ORDER BY julianday(ObservedAt),Id";
         return Read(command);
     }
 
@@ -151,8 +146,7 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        var liveFilter = _recoveryEnabled ? " AND RecoveredAt IS NULL" : "";
-        command.CommandText = $"SELECT * FROM (SELECT * FROM JournalMessages WHERE SessionId=$session{liveFilter} ORDER BY Id DESC LIMIT $limit) ORDER BY Id";
+        command.CommandText = "SELECT * FROM (SELECT * FROM JournalMessages WHERE SessionId=$session ORDER BY Id DESC LIMIT $limit) ORDER BY Id";
         command.Parameters.AddWithValue("$session", sessionId);
         command.Parameters.AddWithValue("$limit", Math.Max(0, limit));
         return Read(command);
@@ -187,8 +181,7 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
         using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        var retentionTime = _recoveryEnabled ? "COALESCE(RecoveryAnchorAt,ObservedAt)" : "ObservedAt";
-        command.CommandText = $"DELETE FROM JournalMessages WHERE julianday({retentionTime}) < julianday($cutoff)";
+        command.CommandText = "DELETE FROM JournalMessages WHERE julianday(ObservedAt) < julianday($cutoff)";
         command.Parameters.AddWithValue("$cutoff", cutoff.ToString("O", CultureInfo.InvariantCulture));
         var count = command.ExecuteNonQuery();
         using var legacy = connection.CreateCommand();
@@ -197,7 +190,6 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
         legacy.Parameters.AddWithValue("$cutoff", cutoff.ToString("O", CultureInfo.InvariantCulture));
         var legacyCount = legacy.ExecuteNonQuery();
         RemoveOrphanedFavorites(connection, transaction);
-        if (_recoveryEnabled && count > 0) AdvanceRoomRecoveryBoundary(connection, transaction);
         if (count + legacyCount > 0) RequireFreshCaptureBaseline(connection, transaction);
         transaction.Commit();
         return count;
@@ -221,7 +213,6 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
         legacy.Transaction = transaction;
         legacy.CommandText = "DELETE FROM ChatMessages";
         var legacyCount = legacy.ExecuteNonQuery();
-        if (_recoveryEnabled && count > 0) AdvanceRoomRecoveryBoundary(connection, transaction);
         if (count + legacyCount > 0) RequireFreshCaptureBaseline(connection, transaction);
         transaction.Commit();
         try
@@ -251,7 +242,7 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
         command.ExecuteNonQuery();
     }
 
-    private IReadOnlyList<JournalMessage> Read(SqliteCommand command)
+    private static IReadOnlyList<JournalMessage> Read(SqliteCommand command)
     {
         using var reader = command.ExecuteReader();
         var result = new List<JournalMessage>();
@@ -266,16 +257,11 @@ public sealed partial class SqliteJournalStore : IJournalBrowserStore, IRoomReco
                 GetNullable("ConversationUsername"), (RecipientSource)reader.GetInt32(reader.GetOrdinal("RecipientSource")),
                 reader.GetString(reader.GetOrdinal("EvidenceKey")),
                 GetNullable("OriginalRecognizedText"), reader.GetInt32(reader.GetOrdinal("IsBookmarked")) != 0,
-                reader.GetInt32(reader.GetOrdinal("IsCorrected")) != 0, GetNullable("CorrectedSender"),
-                _recoveryEnabled && GetNullable("RecoveredAt") is { } recoveredAt
-                    ? new(ParseTime(recoveredAt), GetNullable("RecoveryEstimate") is { } estimate ? ParseTime(estimate) : null,
-                        ParseTime(GetNullable("RecoveryAnchorAt")!))
-                    : null));
+                reader.GetInt32(reader.GetOrdinal("IsCorrected")) != 0, GetNullable("CorrectedSender")));
         }
         return result;
 
         string? GetNullable(string name) { var index = reader.GetOrdinal(name); return reader.IsDBNull(index) ? null : reader.GetString(index); }
-        static DateTimeOffset ParseTime(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
         T? GetEnum<T>(string name) where T : struct, Enum
         { var index = reader.GetOrdinal(name); return reader.IsDBNull(index) ? null : (T)Enum.ToObject(typeof(T), reader.GetInt32(index)); }
     }
