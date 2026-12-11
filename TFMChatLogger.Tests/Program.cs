@@ -33,6 +33,12 @@ public static partial class Program
     {
         try
         {
+            if (args is ["--automatic-recovery-fixtures", var recoveryOutput, ..] && args.Length is 2 or 3)
+            {
+                await MeasureAutomaticRecoveryAsync(Path.GetFullPath(recoveryOutput), args.Length == 3 ? args[2] : null);
+                Console.WriteLine($"PASS: {_passed} automatic recovery fixture assertions");
+                return 0;
+            }
             if (args is ["--compact-viewport-fixtures", var compactOcr, var compactOutput])
             {
                 await VerifyCompactNativeViewportsAsync(Path.GetFullPath(compactOcr), Path.GetFullPath(compactOutput));
@@ -392,6 +398,7 @@ public static partial class Program
         public Task StopAsync(CancellationToken ct=default){IsRecording=false;_done.TrySetResult();return Task.CompletedTask;}
         public void Emit(string text,DateTimeOffset at,bool available=true,string? error=null,long captureStartTick=0,RoomRowEvidence? roomRows=null)=>DiagnosticUpdated?.Invoke(this,
             new RecognitionDiagnostic(text,TimeSpan.FromMilliseconds(5),error,null,at,available,available,available,captureStartTick,roomRows));
+        public void Emit(RecognitionDiagnostic diagnostic) => DiagnosticUpdated?.Invoke(this, diagnostic);
     }
     private sealed class FailingJournalStore : IJournalStore
     {
