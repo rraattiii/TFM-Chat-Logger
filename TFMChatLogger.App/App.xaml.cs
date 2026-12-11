@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Threading;
+using Path = System.IO.Path;
 using TFMChatLogger.Core;
 using TFMChatLogger.Infrastructure;
 
@@ -15,6 +17,8 @@ public partial class App : System.Windows.Application
     private SingleInstanceGuard? _singleInstance;
     private AutomaticJournalController? _automaticJournal;
     private string? _smokePath;
+    private ShutdownDiagnostics? _lifecycle;
+    private DispatcherTimer? _lifecycleHeartbeat;
 #if GAMEPLAY_VERIFICATION_BUILD
     private GameplayVerificationSession? _gameplay;
     private System.Windows.Threading.DispatcherTimer? _gameplayTimer;
@@ -93,8 +97,21 @@ public partial class App : System.Windows.Application
             Shutdown();
             return;
         }
+        var databasePath = gameplayDatabase ?? betaDatabase ?? _smokePath ?? SqliteDatabase.DefaultDatabasePath;
+        if (!smoke || backgroundSmoke)
+        {
+            var logPath = backgroundSmoke
+                ? Path.ChangeExtension(_smokePath!, ".lifecycle.jsonl")
+                : Path.Combine(Path.GetDirectoryName(databasePath)!, "diagnostics", "lifecycle.jsonl");
+            _lifecycle = new ShutdownDiagnostics(logPath);
+            _lifecycle.Record("startup");
+            if (backgroundSmoke) Console.WriteLine($"Lifecycle log: {logPath}");
+            AppDomain.CurrentDomain.UnhandledException += OnFatalException;
+            SessionEnding += OnWindowsSessionEnding;
+        }
         DispatcherUnhandledException += (_, args) =>
         {
+            _lifecycle?.Record("dispatcher-exception", failure: args.Exception);
             System.Diagnostics.Trace.TraceError(args.Exception.ToString());
 #if WOODEN_INTERFACE
             if (review) WoodenMainReview.ReportStartupError(e.Args, args.Exception);
@@ -104,7 +121,7 @@ public partial class App : System.Windows.Application
             if (smoke) Shutdown(1);
         };
 
-        _database = new SqliteDatabase(gameplayDatabase ?? betaDatabase ?? _smokePath);
+        _database = new SqliteDatabase(databasePath);
         var settings = new SqliteSettingsStore(_database);
         var sessions = new SqliteGameSessionStore(_database);
         var journalStore = new SqliteJournalStore(_database, BackupValidationWorker.Verify);
@@ -148,7 +165,10 @@ public partial class App : System.Windows.Application
         _automaticJournal.RetentionStatusChanged += (message, removed) =>
             Dispatcher.BeginInvoke(() => _mainViewModel.ReportRetention(message, removed));
         _automaticJournal.BackgroundFailure += message => Dispatcher.BeginInvoke(() => _mainViewModel.ShowError(message));
-        var window = new MainWindow(_mainViewModel, ocrVm, journalVm, _journal, _automaticJournal);
+        var window = new MainWindow(_mainViewModel, ocrVm, journalVm, _journal, _automaticJournal)
+        {
+            LifecycleDiagnostics = _lifecycle
+        };
         MainWindow = window;
         if (betaDatabase is not null) window.MarkAsPrivateBeta();
         if (showcase)
@@ -186,6 +206,13 @@ public partial class App : System.Windows.Application
 #endif
         if (!disarmedBaseline && (showcase || !smoke && AppLaunchPolicy.ShouldOpenWindow(e.Args))) window.Show();
         _automaticJournal.Start();
+        if (_lifecycle is not null)
+        {
+            _lifecycle.Record("startup-complete", window.IsVisible ? "window" : "tray");
+            _lifecycleHeartbeat = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+            _lifecycleHeartbeat.Tick += (_, _) => _lifecycle.Record("heartbeat", _journal.State.ToString());
+            _lifecycleHeartbeat.Start();
+        }
         var captureArgument = Array.IndexOf(e.Args, "--capture-review");
         if (review && captureArgument >= 0 && captureArgument + 1 < e.Args.Length)
         {
@@ -228,15 +255,25 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _lifecycleHeartbeat?.Stop();
+        _lifecycle?.Record("shutdown-started", exitCode: e.ApplicationExitCode);
+        var stage = "automatic-recorder";
         try
         {
             _automaticJournal?.StopAsync().GetAwaiter().GetResult();
+            stage = "journal-recorder";
             _journal?.StopAsync().GetAwaiter().GetResult();
+            stage = "recognition";
             _recognition?.StopAsync().GetAwaiter().GetResult();
+            stage = "game-monitor";
             _monitor?.StopAsync().GetAwaiter().GetResult();
+            stage = "session";
             _sessionService?.EndSession();
+            stage = "database";
             _database?.Dispose();
+            stage = "instance";
             _singleInstance?.Dispose();
+            stage = "test-cleanup";
 #if GAMEPLAY_VERIFICATION_BUILD
             _gameplayTimer?.Stop();
             _gameplay?.Dispose();
@@ -246,7 +283,32 @@ public partial class App : System.Windows.Application
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 if (System.IO.File.Exists(_smokePath)) System.IO.File.Delete(_smokePath);
             }
+            stage = "application-exit";
         }
-        finally { base.OnExit(e); }
+        catch (Exception ex)
+        {
+            _lifecycle?.Record("shutdown-failed", stage, e.ApplicationExitCode, ex);
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                base.OnExit(e);
+                if (stage == "application-exit") _lifecycle?.Record("shutdown-complete", exitCode: e.ApplicationExitCode);
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.UnhandledException -= OnFatalException;
+                SessionEnding -= OnWindowsSessionEnding;
+            }
+        }
     }
+
+    private void OnFatalException(object sender, UnhandledExceptionEventArgs args) =>
+        _lifecycle?.Record("unhandled-exception", args.IsTerminating ? "terminating" : "continuing",
+            failure: args.ExceptionObject as Exception);
+
+    private void OnWindowsSessionEnding(object sender, SessionEndingCancelEventArgs args) =>
+        _lifecycle?.Record("windows-session-ending", args.ReasonSessionEnding.ToString());
 }

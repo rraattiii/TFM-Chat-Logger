@@ -18,6 +18,10 @@ dotnet run --project TFMChatLogger.Tests -c Release --no-build
 
 Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
 
+## Private release candidate
+
+The Windows x64 installer includes the app and OCR dependencies, offers a desktop shortcut, and preserves the installed journal and settings during updates and uninstall. Use the private installer instructions for setup, testing, shutdown diagnostics and known OCR limits. [Private release candidate](PRIVATE_RELEASE_CANDIDATE.md)
+
 ## Private beta
 
 For everyday use, open the Windows x64 private beta in `release/private-beta`. Keep `TFMChatLogger.App.exe` beside its `ocr` folder.

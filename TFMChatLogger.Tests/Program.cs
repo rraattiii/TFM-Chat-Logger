@@ -134,7 +134,7 @@ public static partial class Program
                 return 0;
             }
             SessionLifecycle(); await ProcessMonitorStops(); SqliteRoundTrip(); RecoveryClosesInterruptedSessions();
-            StartupRegistration(); LaunchPolicy(); SingleInstance(); await BackgroundOperationSmoke();
+            StartupRegistration(); LaunchPolicy(); SingleInstance(); ShutdownDiagnosticsChecks(); await BackgroundOperationSmoke();
             await GameVisibilityStart(); await RecognitionGates(); await RecognitionError(); SyntheticFixtures();
             CalibrationGeometryChecks(); AutomaticLayoutChecks(); StructuredParsing(); SnapshotDeduplication();
             JournalMigrationAndStore(); JournalBrowserStorage(); VersionTwoMigration(); await JournalRecording();
@@ -209,8 +209,9 @@ public static partial class Program
     private static async Task BackgroundOperationSmoke()
     {
         var executable=Path.ChangeExtension(typeof(TFMChatLogger.App.App).Assembly.Location,".exe");
-        using var process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable,"--background-smoke-test")
-        { UseShellExecute=false,CreateNoWindow=true }) ?? throw new InvalidOperationException("Could not start background smoke test.");
+        using var process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable,"--tray --background-smoke-test")
+        { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true }) ?? throw new InvalidOperationException("Could not start background smoke test.");
+        var output = process.StandardOutput.ReadToEndAsync();
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
@@ -219,6 +220,47 @@ public static partial class Program
             throw new InvalidOperationException("Background smoke test did not exit.");
         }
         Check(process.ExitCode==0,"real WPF message loop closes to tray, keeps monitoring, reopens, and exits");
+        const string prefix = "Lifecycle log: ";
+        var path = (await output).Split('\n').Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..].Trim();
+        try
+        {
+            var events = File.ReadLines(path).Select(line =>
+            {
+                using var entry = System.Text.Json.JsonDocument.Parse(line);
+                return entry.RootElement.GetProperty("event").GetString();
+            });
+            Check(events.SequenceEqual(["startup", "startup-complete", "window-hidden-to-tray", "exit-requested",
+                "shutdown-started", "shutdown-complete"]), "background smoke records the complete lifecycle in order");
+        }
+        finally { File.Delete(path); }
+    }
+    private static void ShutdownDiagnosticsChecks()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"tfm-lifecycle-test-{Guid.NewGuid():N}.jsonl");
+        var previous = Path.ChangeExtension(path, ".previous.jsonl");
+        try
+        {
+            var diagnostics = new ShutdownDiagnostics(path, maxBytes: 1);
+            diagnostics.Record("startup");
+            diagnostics.Record("shutdown-failed", "database", 1, new IOException("FICTIONAL_CHAT_MUST_STAY_PRIVATE"));
+            using var start = System.Text.Json.JsonDocument.Parse(File.ReadAllText(previous));
+            var failureLine = File.ReadAllText(path);
+            using var failure = System.Text.Json.JsonDocument.Parse(failureLine);
+            Check(start.RootElement.GetProperty("runId").GetGuid() == failure.RootElement.GetProperty("runId").GetGuid(),
+                "lifecycle rotation keeps both records associated with the same run");
+            Check(failure.RootElement.GetProperty("exceptionType").GetString() == typeof(IOException).FullName &&
+                failure.RootElement.GetProperty("exitCode").GetInt32() == 1 && !failureLine.Contains("FICTIONAL_CHAT_MUST_STAY_PRIVATE"),
+                "shutdown diagnostics include failure metadata and exclude exception message text");
+            diagnostics.Record("shutdown-complete");
+            Check(File.ReadAllText(previous) == failureLine, "lifecycle rotation retains only the most recent previous segment");
+            new ShutdownDiagnostics(Path.Combine(path, "unwritable.jsonl")).Record("startup");
+            Check(File.Exists(path), "diagnostics tolerate an unavailable log directory");
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(previous);
+        }
     }
     private static void SingleInstance()
     {

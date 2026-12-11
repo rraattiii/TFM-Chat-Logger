@@ -1,0 +1,101 @@
+#Requires -Version 7.4
+param(
+    [Parameter(Mandatory)][string]$Iscc,
+    [Parameter(Mandatory)][string]$PackageDirectory,
+    [Parameter(Mandatory)][string]$PreviousExecutable,
+    [Parameter(Mandatory)][string]$EvidenceDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$compiler = (Get-Command $Iscc -CommandType Application).Source
+$package = (Resolve-Path -LiteralPath $PackageDirectory).Path
+$previous = (Resolve-Path -LiteralPath $PreviousExecutable).Path
+$evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
+$product = 'TFM Chat Logger Setup QA'
+$setupName = 'TFMChatLogger-1.0.0-rc.1-win-x64-Setup.exe'
+$runKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
+$startupName = 'TFMChatLogger.SetupQA'
+$uninstallKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/{C21C711B-C0A1-4615-B567-A61676C1883F}_is1'
+$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "$product.lnk"
+$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) "$product.lnk"
+$installed = Join-Path $evidence 'Installed Files'
+$installedExe = Join-Path $installed 'TFMChatLogger.App.exe'
+$checks = 0
+
+function Check([bool]$Condition, [string]$Description) {
+    if (!$Condition) { throw $Description }
+    $script:checks++
+    Write-Output "PASS $Description"
+}
+
+function Invoke-Setup([string]$Executable, [string[]]$Arguments) {
+    $process = Start-Process -FilePath $Executable -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(90000)) {
+        $process.Kill($true)
+        throw 'Private installer fixture timed out.'
+    }
+    if ($process.ExitCode -ne 0) { throw "Installer fixture exited with code $($process.ExitCode)." }
+}
+
+if ((Test-Path -LiteralPath $evidence) -or (Test-Path -LiteralPath $desktop) -or
+    (Test-Path -LiteralPath $startMenu) -or (Test-Path -LiteralPath $uninstallKey) -or
+    (Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) {
+    throw 'Use a new evidence directory and remove any previous Setup QA installation.'
+}
+
+$earlierPackage = Join-Path $evidence 'earlier-package'
+$earlierSetup = Join-Path $evidence 'earlier-setup'
+$latestSetup = Join-Path $evidence 'latest-setup'
+New-Item -ItemType Directory -Path $earlierPackage | Out-Null
+Copy-Item -LiteralPath $previous -Destination (Join-Path $earlierPackage 'TFMChatLogger.App.exe')
+Copy-Item -LiteralPath (Join-Path $package 'ocr'),(Join-Path $package 'Notices') -Destination $earlierPackage -Recurse
+Copy-Item -LiteralPath (Join-Path $package 'PRIVATE_RELEASE_CANDIDATE.md') -Destination $earlierPackage
+$recipe = Join-Path $PSScriptRoot 'TFMChatLogger.iss'
+& $compiler /Q /DSetupQa "/DPackageDir=$earlierPackage" "/DSetupOutput=$earlierSetup" $recipe
+& $compiler /Q /DSetupQa "/DPackageDir=$package" "/DSetupOutput=$latestSetup" $recipe
+
+$dbPath = Join-Path $evidence 'fictional-journal.db'
+sqlite3.exe -batch $dbPath "CREATE TABLE Journal(Message TEXT); INSERT INTO Journal VALUES('FICTIONAL INSTALLER MARKER'); CREATE TABLE Settings(Key TEXT,Value TEXT); INSERT INTO Settings VALUES('Paused','true'),('RecordPrivate','false'),('Consent','withdrawn');"
+$originalHash = (Get-FileHash -LiteralPath $dbPath).Hash
+$silent = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+$installArgs = $silent + @('/TASKS=desktopicon',('/DIR="' + $installed + '"'))
+$uninstaller = Join-Path $installed 'unins000.exe'
+try {
+    Invoke-Setup (Join-Path $earlierSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'install.log') + '"'))
+    Check ((Get-FileHash -LiteralPath $installedExe).Hash -eq (Get-FileHash -LiteralPath $previous).Hash) 'Fresh installation copies the baseline executable.'
+    Check ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath $uninstaller)) 'Installer registers a per-user uninstaller.'
+    Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash) 'Fresh installation preserves the disposable journal and settings.'
+
+    Invoke-Setup (Join-Path $latestSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'update.log') + '"'))
+    Check ((Get-FileHash -LiteralPath $installedExe).Hash -eq (Get-FileHash -LiteralPath (Join-Path $package 'TFMChatLogger.App.exe')).Hash) 'In-place update replaces the executable with the release candidate.'
+    Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash) 'Update preserves the disposable SQLite file byte-for-byte.'
+    $manifest = Get-Content -Raw -LiteralPath (Join-Path $installed 'Notices/ocr-files.json') | ConvertFrom-Json -AsHashtable
+    foreach ($component in $manifest.GetEnumerator()) {
+        $installedHash = (Get-FileHash -LiteralPath (Join-Path (Join-Path $installed 'ocr') $component.Key)).Hash
+        if ($installedHash -ne $component.Value) { throw "Unexpected installed OCR file $($component.Key)." }
+    }
+    Check ($manifest.Count -eq 42) 'All 42 installed OCR components match the pinned manifest.'
+
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($shortcut in @($startMenu, $desktop)) {
+        Check ((Test-Path -LiteralPath $shortcut) -and $shell.CreateShortcut($shortcut).TargetPath -eq $installedExe) 'Shortcut points to the installed release candidate.'
+    }
+    & $installedExe --verify-runtime | Out-Null
+    Check ($LASTEXITCODE -eq 0) 'Installed executable loads its bundled .NET runtime and SQLite.'
+    $languages = & (Join-Path $installed 'ocr/tesseract.exe') --tessdata-dir (Join-Path $installed 'ocr/tessdata') --list-langs
+    Check ($LASTEXITCODE -eq 0 -and $languages -contains 'eng') 'Installed Tesseract loads its native libraries and English model.'
+
+    Set-ItemProperty -LiteralPath $runKey -Name $startupName -Value ('"' + $installedExe + '" --tray')
+    Invoke-Setup $uninstaller ($silent + ('/LOG="' + (Join-Path $evidence 'uninstall.log') + '"'))
+    Check (!(Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) 'Uninstall removes the startup entry for the removed executable.'
+    Check (!(Test-Path -LiteralPath $startMenu) -and !(Test-Path -LiteralPath $desktop)) 'Uninstall removes both shortcuts.'
+    Check (!(Test-Path -LiteralPath $installedExe) -and !(Test-Path -LiteralPath $uninstallKey)) 'Uninstall removes the app and its uninstall registration.'
+    Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash -and
+        (sqlite3.exe -batch $dbPath 'PRAGMA integrity_check;') -eq 'ok') 'Uninstall preserves all fictional journal and settings bytes and SQLite integrity.'
+    Write-Output "PASS $checks isolated installer checks."
+}
+finally {
+    if (Test-Path -LiteralPath $uninstaller) { Invoke-Setup $uninstaller $silent }
+    Remove-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue
+}

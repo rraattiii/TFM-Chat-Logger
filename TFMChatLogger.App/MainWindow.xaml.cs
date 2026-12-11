@@ -60,7 +60,11 @@ public partial class MainWindow:Window
         menu.Items.Add("Open",null,(_,_)=>ShowFromTray());
         _trayPause = new Forms.ToolStripMenuItem("Pause",null,(_,_)=>vm.TogglePauseCommand.Execute(null));
         menu.Items.Add(_trayPause);
-        menu.Items.Add("Exit",null,(_,_)=>RequestExit());
+        menu.Items.Add("Exit", null, (_, _) =>
+        {
+            LifecycleDiagnostics?.Record("tray-exit-requested");
+            RequestExit();
+        });
         _tray.ContextMenuStrip=menu; _tray.DoubleClick+=(_,_)=>ShowFromTray();
         _ocr.PropertyChanged+=OnOcrStateChanged;
         vm.PropertyChanged+=OnMainStateChanged;
@@ -78,6 +82,7 @@ public partial class MainWindow:Window
             e.Cancel=true;
             WindowState=WindowState.Minimized;
             ShowInTaskbar=false;
+            LifecycleDiagnostics?.Record("window-hidden-to-tray");
         };
         UpdateLiveTestTitle(vm);
         UpdateTrayStatus();
@@ -457,18 +462,25 @@ public partial class MainWindow:Window
     }
     public void ShowFromExternal(){Browser.Refresh();ShowInTaskbar=true;Show();WindowState=WindowState.Normal;Activate();}
     private void ShowFromTray(){ShowFromExternal();}
+    internal ShutdownDiagnostics? LifecycleDiagnostics { private get; set; }
+
     public async void RequestExit(int exitCode = 0)
     {
         if (_exitRequested) return;
         _exitRequested = true;
+        LifecycleDiagnostics?.Record("exit-requested", exitCode: exitCode);
+        var stage = "automatic-recorder";
         try
         {
             if (_automaticJournal is not null) await _automaticJournal.StopAsync();
+            stage = "ocr-test";
             await _ocr.StopAsync();
+            stage = "journal-recorder";
             await _journal.StopAsync();
         }
         catch (Exception ex)
         {
+            LifecycleDiagnostics?.Record("exit-drain-failed", stage, failure: ex);
             System.Diagnostics.Trace.TraceError(ex.ToString());
             exitCode = 1;
         }
