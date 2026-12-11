@@ -1,0 +1,246 @@
+using System.Windows;
+using TFMChatLogger.Core;
+using TFMChatLogger.Infrastructure;
+
+namespace TFMChatLogger.App;
+
+public partial class App : System.Windows.Application
+{
+    private IProcessMonitor? _monitor;
+    private IChatRecognitionService? _recognition;
+    private IJournalRecorder? _journal;
+    private IGameSessionService? _sessionService;
+    private MainViewModel? _mainViewModel;
+    private SqliteDatabase? _database;
+    private SingleInstanceGuard? _singleInstance;
+    private AutomaticJournalController? _automaticJournal;
+    private string? _smokePath;
+#if GAMEPLAY_VERIFICATION_BUILD
+    private GameplayVerificationSession? _gameplay;
+    private System.Windows.Threading.DispatcherTimer? _gameplayTimer;
+#endif
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        if (e.Args.Length == 1 && e.Args[0] == BackupValidationWorker.Argument)
+        {
+            Shutdown(BackupValidationWorker.Run());
+            return;
+        }
+        if (e.Args.Length == 1 && e.Args[0] == "--verify-runtime")
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:;Pooling=False");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT sqlite_version() || ' ' || sqlite_source_id()";
+            var sqlite = (string)command.ExecuteScalar()!;
+            System.Console.WriteLine($".NET {Environment.Version}, SQLite {sqlite}");
+            Shutdown(Environment.Version == new Version(10, 0, 16) &&
+                sqlite.StartsWith("3.55.0 ", StringComparison.Ordinal) ? 0 : 1);
+            return;
+        }
+        var backgroundSmoke = e.Args.Contains("--background-smoke-test", StringComparer.OrdinalIgnoreCase);
+        var uiSmoke = e.Args.Contains("--release-ui-smoke-test", StringComparer.OrdinalIgnoreCase);
+        var releaseSmoke = e.Args.Contains("--release-smoke-test", StringComparer.OrdinalIgnoreCase);
+#if WOODEN_MAIN_REVIEW
+        var review = true;
+#else
+        var review = e.Args.Contains("--review", StringComparer.OrdinalIgnoreCase);
+#if UI_REVIEW_BUILD
+        review |= !backgroundSmoke && !uiSmoke && !releaseSmoke;
+#endif
+#endif
+        var showcase = uiSmoke || review;
+        var smoke = backgroundSmoke || showcase || releaseSmoke;
+        string? gameplayDatabase = null;
+#if GAMEPLAY_VERIFICATION_BUILD
+        try
+        {
+            _gameplay = GameplayVerificationSession.Open(e.Args);
+            gameplayDatabase = _gameplay.DatabasePath;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException or
+            InvalidOperationException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine(ex.Message);
+            Shutdown(3);
+            return;
+        }
+#endif
+        var isolatedGameplay = gameplayDatabase is not null;
+        string? betaDatabase = null;
+#if PRIVATE_BETA_BUILD
+        if (!smoke)
+        {
+            try { betaDatabase = PrivateBetaProfile.OpenDatabasePath(); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                System.Windows.MessageBox.Show(ex.Message, PrivateBetaProfile.WindowTitle, MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(3);
+                return;
+            }
+        }
+#endif
+        var isolatedProfile = isolatedGameplay || betaDatabase is not null;
+        if (smoke) _smokePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"tfm-release-smoke-{Guid.NewGuid():N}.db");
+        var instanceId = isolatedGameplay ? "gameplay-verification-01" : betaDatabase is not null ? PrivateBetaProfile.InstanceId :
+            smoke ? "release-smoke-" + Guid.NewGuid().ToString("N") : "app";
+        _singleInstance = new SingleInstanceGuard(instanceId);
+        if (!_singleInstance.IsPrimary)
+        {
+            if (!isolatedGameplay && AppLaunchPolicy.ShouldOpenWindow(e.Args)) SingleInstanceGuard.SignalExisting(instanceId);
+            Shutdown();
+            return;
+        }
+        DispatcherUnhandledException += (_, args) =>
+        {
+            System.Diagnostics.Trace.TraceError(args.Exception.ToString());
+#if WOODEN_INTERFACE
+            if (review) WoodenMainReview.ReportStartupError(e.Args, args.Exception);
+#endif
+            _mainViewModel?.ShowError(args.Exception.Message);
+            args.Handled = true;
+            if (smoke) Shutdown(1);
+        };
+
+        _database = new SqliteDatabase(gameplayDatabase ?? betaDatabase ?? _smokePath);
+        var settings = new SqliteSettingsStore(_database);
+        var sessions = new SqliteGameSessionStore(_database);
+        var journalStore = new SqliteJournalStore(_database, BackupValidationWorker.Verify);
+        if (showcase) ReviewFixture.Seed(settings, sessions, journalStore);
+        JournalTheme.Apply(settings.Load().UseLightTheme);
+        var reviewGame = showcase ? new ReviewFixture.OfflineGame() : null;
+        _monitor = reviewGame is null ? new ProcessMonitor() : reviewGame;
+        _sessionService = new GameSessionService(sessions);
+        var nativeCapture = new GameChatCapture();
+        var engine = new TesseractOcrEngine();
+#if GAMEPLAY_VERIFICATION_BUILD
+        var gameplay = _gameplay!;
+        nativeCapture = new GameChatCapture(() => gameplay.CaptureAllowed, gameplay.CaptureFrame);
+        engine = new TesseractOcrEngine(System.IO.Path.Combine(AppContext.BaseDirectory, "ocr"), gameplay.OcrCompleted);
+#endif
+        IAutomaticChatRegionCapture capture = reviewGame is null ? nativeCapture : reviewGame;
+        _recognition = new ChatRecognitionService(settings, capture, engine);
+#if GAMEPLAY_VERIFICATION_BUILD
+        _recognition.DiagnosticUpdated += (_, diagnostic) => gameplay.Recognized(diagnostic);
+        _journal = new JournalRecorder(settings, _monitor, _sessionService, capture, _recognition, journalStore, gameplay.Saved);
+        _journal.StateChanged += (_, _) => gameplay.State(_journal);
+#else
+        _journal = new JournalRecorder(settings, _monitor, _sessionService, capture, _recognition, journalStore);
+#endif
+        var browser = new ConversationBrowserViewModel(journalStore);
+        var startup = new WindowsStartupManager();
+        _mainViewModel = new MainViewModel(settings, _monitor, _sessionService, startup, _recognition, _journal, journalStore, browser,
+            _database.Path, engine.Status, capture, canChangeStartup: !smoke && !isolatedProfile);
+        if (!smoke && !isolatedProfile)
+        {
+            try { startup.SetEnabled(settings.Load().StartWithWindows); }
+            catch (Exception ex) { _mainViewModel.ShowError("Windows startup: " + ex.Message); }
+        }
+        var ocrVm = new OcrTestViewModel(settings, _monitor, _sessionService, capture, engine, _recognition, _journal);
+        _mainViewModel.StopDiagnosticAsync = ocrVm.StopAsync;
+        var journalVm = new JournalViewModel(journalStore, loadImmediately: false);
+        _automaticJournal = new AutomaticJournalController(settings, _monitor, _sessionService, capture, _recognition, _journal, journalStore);
+        _automaticJournal.RetentionStatusChanged += (message, removed) =>
+            Dispatcher.BeginInvoke(() => _mainViewModel.ReportRetention(message, removed));
+        _automaticJournal.BackgroundFailure += message => Dispatcher.BeginInvoke(() => _mainViewModel.ShowError(message));
+        var window = new MainWindow(_mainViewModel, ocrVm, journalVm, _journal, _automaticJournal);
+        MainWindow = window;
+        if (betaDatabase is not null) window.MarkAsPrivateBeta();
+        if (showcase)
+        {
+            window.MarkAsSample();
+            browser.EnableAsyncReads = false;
+#if WOODEN_INTERFACE
+            browser.SelectedConversation = browser.Conversations.Single(row => row.Key == "");
+#else
+            browser.SelectedConversation = browser.Conversations.Single(row => row.Key == "private:Juniper");
+#endif
+            browser.EnableAsyncReads = true;
+        }
+        if (!isolatedGameplay)
+            _singleInstance.Listen(() =>
+            {
+                if (!window.Dispatcher.HasShutdownStarted) window.Dispatcher.BeginInvoke(window.ShowFromExternal);
+            });
+        var disarmedBaseline = isolatedGameplay && e.Args is ["--disarmed-baseline"];
+#if GAMEPLAY_VERIFICATION_BUILD
+        window.Title = gameplay.Armed ? "TFM Chat Logger · Controlled Gameplay" : "TFM Chat Logger · Gameplay Capture Disarmed";
+        _gameplayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        var baselineClock = System.Diagnostics.Stopwatch.StartNew();
+        gameplay.Sample();
+        _gameplayTimer.Tick += (_, _) =>
+        {
+            gameplay.Sample();
+            if (gameplay.Armed && !gameplay.CaptureAllowed) window.RequestExit();
+            if (disarmedBaseline && baselineClock.Elapsed >= TimeSpan.FromSeconds(35)) window.RequestExit();
+        };
+        _gameplayTimer.Start();
+#endif
+        if (!disarmedBaseline && (showcase || !smoke && AppLaunchPolicy.ShouldOpenWindow(e.Args))) window.Show();
+        _automaticJournal.Start();
+        var captureArgument = Array.IndexOf(e.Args, "--capture-review");
+        if (review && captureArgument >= 0 && captureArgument + 1 < e.Args.Length)
+        {
+#if WOODEN_INTERFACE
+            _ = WoodenMainReview.CaptureAsync(window, _mainViewModel, e.Args[captureArgument + 1]);
+#else
+            _ = ReviewFixture.CaptureAsync(window, _mainViewModel, e.Args[captureArgument + 1]);
+#endif
+        }
+        else if (smoke && !review)
+        {
+            window.UpdateLayout();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = uiSmoke ? TimeSpan.FromSeconds(45) : TimeSpan.FromSeconds(2) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (uiSmoke) { window.RequestExit(0); return; }
+                if (!backgroundSmoke)
+                {
+                    window.RequestExit(AppLaunchPolicy.ShouldOpenWindow(e.Args) || !window.IsVisible ? 0 : 1);
+                    return;
+                }
+                try
+                {
+                    window.Show();
+                    window.Close();
+                    var hidden = window.WindowState==WindowState.Minimized && !window.ShowInTaskbar && window.IsTrayVisible && _monitor is ProcessMonitor { IsMonitoring: true };
+                    window.ShowFromExternal();
+                    window.RequestExit(hidden && window.IsVisible ? 0 : 1);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError(ex.ToString());
+                    window.RequestExit(1);
+                }
+            };
+            timer.Start();
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            _automaticJournal?.StopAsync().GetAwaiter().GetResult();
+            _journal?.StopAsync().GetAwaiter().GetResult();
+            _recognition?.StopAsync().GetAwaiter().GetResult();
+            _monitor?.StopAsync().GetAwaiter().GetResult();
+            _sessionService?.EndSession();
+            _database?.Dispose();
+            _singleInstance?.Dispose();
+#if GAMEPLAY_VERIFICATION_BUILD
+            _gameplayTimer?.Stop();
+            _gameplay?.Dispose();
+#endif
+            if (_smokePath is not null)
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                if (System.IO.File.Exists(_smokePath)) System.IO.File.Delete(_smokePath);
+            }
+        }
+        finally { base.OnExit(e); }
+    }
+}

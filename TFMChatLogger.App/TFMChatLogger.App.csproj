@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TFMChatLogger.Core\TFMChatLogger.Core.csproj" />
+    <ProjectReference Include="..\TFMChatLogger.Infrastructure\TFMChatLogger.Infrastructure.csproj" />
+    <Resource Include="Assets/*.ico" />
+    <EmbeddedResource Include="../eng/ocr-files.json" LogicalName="TfmOcrFiles.json" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(WoodenReview)' == 'true'">
+    <WoodenInterface>true</WoodenInterface>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WoodenInterface)' == 'true'">
+    <Page Remove="MainWindow.xaml"/>
+    <Resource Include="../VisualReview/JournalPrototypes/Art/cheese.png;../VisualReview/JournalPrototypes/Art/wood-button.png"
+              Link="Assets/Wood/%(Filename)%(Extension)"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(WoodenInterface)' != 'true'">
+    <Page Remove="Review/*.xaml"/>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\ChatLogger.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(WoodenInterface)' == 'true'">Assets\CheeseJournal.ico</ApplicationIcon>
+    <!-- WPF owns the windows. WinForms supplies only the notification icon and its menu. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <DefineConstants Condition="'$(ReviewBuild)' == 'true'">$(DefineConstants);UI_REVIEW_BUILD</DefineConstants>
+    <DefineConstants Condition="'$(GameplayBuild)' == 'true'">$(DefineConstants);GAMEPLAY_VERIFICATION_BUILD</DefineConstants>
+    <DefineConstants Condition="'$(PrivateBetaBuild)' == 'true'">$(DefineConstants);PRIVATE_BETA_BUILD</DefineConstants>
+    <DefineConstants Condition="'$(WoodenReview)' == 'true'">$(DefineConstants);WOODEN_MAIN_REVIEW</DefineConstants>
+    <DefineConstants Condition="'$(WoodenInterface)' == 'true'">$(DefineConstants);WOODEN_INTERFACE</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CheckProfileBuild" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(WoodenReview)' == 'true' and ('$(GameplayBuild)' == 'true' or '$(PrivateBetaBuild)' == 'true')"
+           Text="The wooden approval build uses the offline sample profile." />
+    <Error Condition="'$(ReviewBuild)' == 'true' and '$(GameplayBuild)' == 'true'"
+           Text="Choose either the offline sample build or the controlled gameplay build." />
+    <Error Condition="'$(PrivateBetaBuild)' == 'true' and ('$(ReviewBuild)' == 'true' or '$(GameplayBuild)' == 'true')"
+           Text="The private beta must use its dedicated profile." />
+  </Target>
+
+</Project>

@@ -1,0 +1,18 @@
+<Window x:Class="TFMChatLogger.App.JournalWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Personal Chat Journal — TFM Chat Logger" Width="1050" Height="650" MinWidth="800" MinHeight="500" Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource AppFont}" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
+<Border Background="{DynamicResource BackgroundBrush}"><Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<StackPanel Grid.Row="0"><TextBlock Text="Detailed journal" FontSize="21" FontWeight="SemiBold"/><TextBlock Text="Saved locally. Only explicitly identified room, tribe and private chat is recorded." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,16"/></StackPanel>
+<StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Conversation" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox x:Name="JournalConversationFilter" ItemsSource="{Binding Conversations, Mode=OneWay}" SelectedItem="{Binding SelectedConversation, Mode=TwoWay}" Width="220"/><Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="12,0,0,0"/></StackPanel>
+<DataGrid Grid.Row="2" ItemsSource="{Binding Messages, Mode=OneWay}" SelectedItem="{Binding SelectedMessage, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Background="{DynamicResource ControlBrush}" Foreground="{DynamicResource TextBrush}">
+<DataGrid.Columns>
+<DataGridTextColumn Header="Observed" Binding="{Binding ObservedAt, Mode=OneWay, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="145"/>
+<DataGridTextColumn Header="Sender" Binding="{Binding DisplaySender, Mode=OneWay}" Width="110"/>
+<DataGridTextColumn Header="Recipient" Binding="{Binding Recipient, Mode=OneWay}" Width="110"/>
+<DataGridTextColumn Header="Message" Binding="{Binding Message, Mode=OneWay}" Width="*"/>
+<DataGridTextColumn Header="Channel" Binding="{Binding Channel, Mode=OneWay}" Width="75"/>
+<DataGridTextColumn Header="Direction" Binding="{Binding Direction, Mode=OneWay}" Width="85"/>
+<DataGridTextColumn Header="Status" Binding="{Binding RecognitionStatus, Mode=OneWay}" Width="85"/>
+<DataGridTextColumn Header="Recipient source" Binding="{Binding RecipientSource, Mode=OneWay}" Width="125"/>
+</DataGrid.Columns></DataGrid>
+<WrapPanel Grid.Row="3" Margin="0,14,0,0"><TextBlock Text="Associate selected unresolved outgoing whisper with" VerticalAlignment="Center" Margin="0,0,10,4"/><TextBox Text="{Binding AssociateWith, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,0,8,4"/><Button Content="Associate" Click="AssociateClick" Margin="0,0,0,4"/></WrapPanel>
+<TextBlock Grid.Row="4" Text="{Binding Error, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+</Grid></Border></Window>

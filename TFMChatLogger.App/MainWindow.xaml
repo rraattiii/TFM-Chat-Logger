@@ -1,0 +1,477 @@
+<Window x:Class="TFMChatLogger.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:TFMChatLogger.App"
+        Title="TFM Chat Logger" Icon="Assets/ChatLogger.ico" Width="1110" Height="765" MinWidth="650" MinHeight="520"
+        Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource AppFont}" FontSize="14"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextRenderingMode="Grayscale"
+        SizeChanged="AdaptLayout" PreviewKeyDown="HandleShortcuts">
+    <Window.Resources>
+        <local:JournalContextMenu x:Key="MessageMenu" x:Shared="False" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="_Copy message" Click="CopyMessageClick"/>
+            <MenuItem Header="{Binding BookmarkLabel, Mode=OneWay}" Click="BookmarkClick"/>
+            <MenuItem Header="_Correct text…" Click="OpenCorrectionClick"/>
+            <MenuItem Header="Correct _username…" Click="OpenUsernameCorrectionClick"/>
+            <MenuItem Header="_Inspect message" Click="ToggleInspectorClick"/>
+        </local:JournalContextMenu>
+        <Style x:Key="ShellPages" TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="TabControl">
+                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                </ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Avatar" TargetType="Border">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource BadgeBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AvatarColor}" Value="1"><Setter Property="Background" Value="{DynamicResource BlueAvatarBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding AvatarColor}" Value="2"><Setter Property="Background" Value="{DynamicResource PlumAvatarBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding AvatarColor}" Value="3"><Setter Property="Background" Value="{DynamicResource GoldAvatarBrush}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource BackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="52"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" IsEnabled="{Binding CanUseMainInterface}">
+            <DockPanel Margin="16,0" LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="27" Height="27" CornerRadius="6" Background="{DynamicResource AccentBrush}" Margin="0,0,10,0">
+                        <Path Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M 2,4 H 15 V 12 H 8 L 5,15 V 12 H 2 Z M 6,8 H 11"/>
+                    </Border>
+                    <TextBlock Text="TFM Chat Logger" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                    <Button x:Name="JournalNav" Content="Journal" Click="ShowJournalClick" Margin="0,0,5,0"/>
+                    <Button x:Name="SettingsNav" Content="Settings" Click="ShowSettingsClick"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ReviewLabel" Text="Sample journal" Visibility="Collapsed" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <Ellipse Width="7" Height="7" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource ThumbBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCaptureActive}" Value="True"><Setter Property="Fill" Value="{DynamicResource AccentBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock x:Name="CaptureLabel" Text="{Binding CompactRecordingStatus, Mode=OneWay}" Style="{StaticResource Secondary}"
+                               ToolTip="{Binding RecordingStatus, Mode=OneWay}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button Content="{Binding PauseButtonLabel, Mode=OneWay}" Command="{Binding TogglePauseCommand}"
+                            ToolTip="{Binding PauseButtonHint}" IsEnabled="{Binding CanPause}" MinWidth="72"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Navigation" Grid.Row="1" Style="{StaticResource ShellPages}" IsEnabled="{Binding CanUseMainInterface}" KeyboardNavigation.TabNavigation="Local">
+            <TabItem Header="Journal">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+
+                    <Border x:Name="Sidebar" Background="{DynamicResource SidebarBrush}" Width="248"
+                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Margin="16,12,12,6">
+                                <TextBlock Text="Conversations" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource ToolbarIcon}" HorizontalAlignment="Right" ToolTip="Hide conversations"
+                                        AutomationProperties.Name="Hide conversations" Click="ToggleSidebarClick">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE76B;"/>
+                                </Button>
+                            </Grid>
+                            <ListBox x:Name="Conversations" Style="{StaticResource JournalList}" ItemContainerStyle="{StaticResource JournalItem}"
+                                     Padding="7,0,6,8" ItemsSource="{Binding Browser.ConversationView, Mode=OneWay}"
+                                     SelectedItem="{Binding Browser.SelectedConversation, Mode=TwoWay}"
+                                     AutomationProperties.Name="Conversations">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate><DataTemplate>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Secondary}" FontWeight="SemiBold" Margin="10,12,4,4">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="Name">
+                                                        <Binding.Converter>
+                                                            <local:SectionHeaderVisibility/>
+                                                        </Binding.Converter>
+                                                    </Binding>
+                                                </TextBlock.Visibility>
+                                            </TextBlock>
+                                        </DataTemplate></GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                                <ListBox.ItemTemplate><DataTemplate>
+                                    <Grid Height="49" Margin="8,1,5,1">
+                                        <Grid.ToolTip>
+                                            <StackPanel MaxWidth="320">
+                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding PreviewLine}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </Grid.ToolTip>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="41"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                        <Border Style="{StaticResource Avatar}" Grid.RowSpan="2">
+                                            <TextBlock Text="{Binding Initials}" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                                   FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding CompactTimeLabel}" Style="{StaticResource Secondary}" FontSize="11"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" MaxWidth="52" TextTrimming="CharacterEllipsis" Margin="5,0,0,0"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Top" Margin="0,2,0,0">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Secondary}"
+                                                       FontSize="11" Margin="5,0,0,0"/>
+                                            <TextBlock Text="{Binding PreviewLine}" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Grid>
+                                </DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="18,12,16,10">
+                            <Button x:Name="ShowSidebarButton" DockPanel.Dock="Left" Style="{StaticResource ToolbarIcon}" Visibility="Collapsed"
+                                    ToolTip="Show conversations" AutomationProperties.Name="Show conversations" Click="ToggleSidebarClick" Margin="0,0,7,0">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE700;"/>
+                            </Button>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                <Button Style="{StaticResource ToolbarIcon}" ToolTip="Conversation options" AutomationProperties.Name="Conversation options" Click="OpenMenuClick">
+                                    <Button.ContextMenu><local:JournalContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="{Binding Browser.FavoriteLabel, Mode=OneWay}" IsEnabled="{Binding Browser.HasConversation}" Click="FavoriteClick"/>
+                                        <MenuItem Header="_Export conversation">
+                                            <MenuItem Header="Text (.txt)" Tag="TXT" Click="ExportClick"/>
+                                            <MenuItem Header="CSV (.csv)" Tag="CSV" Click="ExportClick"/>
+                                            <MenuItem Header="JSON (.json)" Tag="JSON" Click="ExportClick"/>
+                                        </MenuItem>
+                                        <Separator/>
+                                        <MenuItem Header="_Refresh journal" Click="RefreshJournalClick"/>
+                                    </local:JournalContextMenu></Button.ContextMenu>
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE712;"/>
+                                </Button>
+                                <Button Style="{StaticResource ToolbarIcon}" ToolTip="Message inspector" AutomationProperties.Name="Toggle message inspector"
+                                        Click="ToggleInspectorClick" IsEnabled="{Binding Browser.HasMessage}">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE946;"/>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Browser.SelectedConversationTitle}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Browser.SelectedConversationSubtitle}" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <DockPanel Grid.Row="1" Margin="18,0,16,8">
+                            <ToggleButton x:Name="FiltersToggle" DockPanel.Dock="Right" Content="Filters" Style="{StaticResource FilterToggle}"
+                                          AutomationProperties.Name="Show journal filters" Margin="7,0,0,0"/>
+                            <Button DockPanel.Dock="Right" Content="Search" Click="SearchClick" AutomationProperties.Name="Apply search" Margin="7,0,0,0"/>
+                            <Grid>
+                                <TextBox x:Name="SearchBox" Text="{Binding Browser.SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="30,5,28,5"
+                                         AutomationProperties.Name="Search messages" KeyDown="SearchBoxKeyDown"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{DynamicResource MutedBrush}"
+                                           IsHitTestVisible="False" HorizontalAlignment="Left" Margin="9,0,0,0"/>
+                                <TextBlock Text="Search messages" IsHitTestVisible="False" VerticalAlignment="Center" Margin="30,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Style="{StaticResource ToolbarIcon}" Width="27" HorizontalAlignment="Right" ToolTip="Clear search and filters"
+                                        AutomationProperties.Name="Clear search and filters" Click="ClearSearchClick" IsEnabled="{Binding Browser.HasSearch}">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="11"/>
+                                </Button>
+                            </Grid>
+                        </DockPanel>
+                        <WrapPanel Grid.Row="2" Margin="18,0,16,8" Visibility="{Binding IsChecked, ElementName=FiltersToggle, Converter={StaticResource BoolVisible}}">
+                            <ComboBox Width="118" ItemsSource="{Binding Browser.ChannelOptions}" SelectedItem="{Binding Browser.SelectedChannel}"
+                                      AutomationProperties.Name="Channel filter" Margin="0,0,7,5"/>
+                            <ComboBox Width="122" ItemsSource="{Binding Browser.DirectionOptions}" SelectedItem="{Binding Browser.SelectedDirection}"
+                                      AutomationProperties.Name="Direction filter" Margin="0,0,7,5"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,7,5">
+                                <TextBlock Text="From" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <DatePicker Width="126" SelectedDate="{Binding Browser.FromDate}" AutomationProperties.Name="From date"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                <TextBlock Text="To" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <DatePicker Width="126" SelectedDate="{Binding Browser.ToDate}" AutomationProperties.Name="To date"/>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <Grid Grid.Row="3">
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineBrush}"/>
+                            <ListBox x:Name="MessageList" Style="{StaticResource JournalList}" Padding="12,2,12,8"
+                                     ItemsSource="{Binding Browser.Messages, Mode=OneWay}" SelectedItem="{Binding Browser.SelectedMessage, Mode=TwoWay}"
+                                     AutomationProperties.Name="Conversation history" MouseDoubleClick="MessageDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource JournalItem}">
+                                        <EventSetter Event="PreviewMouseRightButtonDown" Handler="SelectContextMessage"/>
+                                        <Setter Property="ContextMenu" Value="{StaticResource MessageMenu}"/>
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleLabel}"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate><DataTemplate>
+                                    <StackPanel>
+                                        <Grid Visibility="{Binding ShowDate, Converter={StaticResource BoolVisible}}" Margin="7,8,7,5">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                            <Border Height="1" Background="{DynamicResource LineBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding DateLabel}" Style="{StaticResource Secondary}" Margin="10,0" FontWeight="SemiBold"/>
+                                            <Border Grid.Column="2" Height="1" Background="{DynamicResource LineBrush}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Grid Margin="7,4" ToolTip="{Binding StatusLabel}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="43"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource Avatar}" Width="32" Height="32" VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding Initials}" Foreground="{DynamicResource TextBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="0,0,9,0">
+                                                <WrapPanel>
+                                                    <TextBlock Text="{Binding SenderLabel}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                                    <TextBlock Text="{Binding ChannelLabel}" Style="{StaticResource Secondary}" FontSize="11" Margin="7,1,0,0"
+                                                               Visibility="{Binding DataContext.Browser.ShowMessageChannel, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BoolVisible}}"/>
+                                                    <TextBlock Text="{Binding DirectionLabel}" Style="{StaticResource Secondary}" FontSize="11" Margin="6,1,0,0"/>
+                                                </WrapPanel>
+                                                <TextBlock local:SearchHighlightBehavior.Text="{Binding Record.Message}" Foreground="{DynamicResource TextBrush}"
+                                                           local:SearchHighlightBehavior.Query="{Binding DataContext.Browser.SearchText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                           TextWrapping="Wrap" LineHeight="20" Margin="0,1,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding TimeLabel}" Style="{StaticResource Secondary}" FontSize="11" HorizontalAlignment="Right"/>
+                                                <TextBlock Text="{Binding ShortStatus}" Style="{StaticResource Secondary}" FontSize="11"
+                                                           Visibility="{Binding HasStatusNote, Converter={StaticResource BoolVisible}}"
+                                                           HorizontalAlignment="Right" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Visibility="{Binding Browser.IsEmpty, Converter={StaticResource BoolVisible}}" VerticalAlignment="Center"
+                                        HorizontalAlignment="Center" Margin="24" MaxWidth="360">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="25" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,11"/>
+                                <TextBlock Text="{Binding Browser.EmptyTitle}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding Browser.EmptyHint}" Style="{StaticResource Secondary}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Grid.Row="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="17,6">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Older" IsEnabled="{Binding Browser.CanNext}" Click="NextPageClick" Margin="0,0,5,0"/>
+                                    <Button Content="Newer" IsEnabled="{Binding Browser.CanPrevious}" Click="PreviousPageClick"/>
+                                </StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Browser.PageLabel}" VerticalAlignment="Center"
+                                               Style="{StaticResource Secondary}" Margin="0,0,12,0"/>
+                                    <TextBlock Text="OCR text is unverified" VerticalAlignment="Center" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border x:Name="Inspector" Grid.Column="2" Width="256" Visibility="Collapsed" Background="{DynamicResource PanelBrush}"
+                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+                        <DockPanel Margin="14,11">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,9">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarIcon}" Click="CloseInspectorClick"
+                                        ToolTip="Close inspector" AutomationProperties.Name="Close inspector">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE711;"/>
+                                </Button>
+                                <TextBlock Text="Message details" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Browser.SelectedMessage.SenderLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Browser.SelectedMessage.TimeLabel}" Style="{StaticResource Secondary}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding Browser.SelectedMessage.StatusLabel}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,7,0,12"/>
+                                    <TextBlock Text="Original OCR" FontWeight="SemiBold" FontSize="12"/>
+                                    <Border Padding="9" Background="{DynamicResource ControlBrush}" CornerRadius="5" Margin="0,5,0,13">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Browser.SelectedOriginalUsername, StringFormat='Username: {0}'}"
+                                                       Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{Binding Browser.SelectedOriginalText}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel x:Name="CorrectionEditor" Visibility="Collapsed">
+                                        <TextBlock Text="Correction" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBox x:Name="CorrectionBox" Text="{Binding Browser.CorrectionText, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Corrected message" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="70" Margin="0,5,0,7"/>
+                                        <Button Content="Save correction" Click="CorrectMessageClick" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="UsernameEditor" Visibility="Collapsed">
+                                        <TextBlock Text="Username for this message" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBox x:Name="UsernameCorrectionBox" Text="{Binding Browser.CorrectedSender, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Corrected username" MaxLength="40" Margin="0,5,0,7"/>
+                                        <Button Content="Save username" Click="CorrectSenderClick" HorizontalAlignment="Left"/>
+                                        <Button Content="Restore OCR username" Click="RestoreSenderClick" HorizontalAlignment="Left"
+                                                IsEnabled="{Binding Browser.CanRestoreSender}" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="InspectorActions" DataContext="{Binding Browser.SelectedMessage}" Content="Message actions" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                            Click="OpenMenuClick" ContextMenu="{StaticResource MessageMenu}" IsEnabled="{Binding DataContext.Browser.HasMessage, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Settings">
+                <Grid Margin="20,14,18,0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Text="Settings" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                    <TabControl x:Name="SettingsTabs" Grid.Row="1" Background="{DynamicResource BackgroundBrush}" BorderThickness="0">
+                        <TabItem Header="General">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="4,16,14,18" MaxWidth="680" HorizontalAlignment="Left">
+                                    <TextBlock Text="Appearance" Style="{StaticResource SectionHeading}"/>
+                                    <CheckBox Content="Light theme" IsChecked="{Binding UseLightTheme, Mode=TwoWay}" Margin="0,0,0,5"/>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
+                                    <TextBlock Text="Chat recording" Style="{StaticResource SectionHeading}"/>
+                                    <Button x:Name="CaptureConsentButton" Content="{Binding CaptureConsentAction}" Command="{Binding ChangeCaptureConsentCommand}"
+                                            IsEnabled="{Binding CanChangeCaptureConsent}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="JournalConsentCheck" Content="Allow this app to save visible chat on this PC" IsChecked="{Binding JournalConsent, Mode=TwoWay}"
+                                              IsEnabled="{Binding HasAcceptedConsent}" Margin="0,0,0,5"/>
+                                    <CheckBox x:Name="AutomaticRecordingCheck" Content="Record automatically when Transformice is available" IsChecked="{Binding RecordingEnabled, Mode=TwoWay}"
+                                              IsEnabled="{Binding HasAcceptedConsent}"/>
+                                    <CheckBox Content="Record while other apps are in front of Transformice"
+                                              IsChecked="{Binding RecordInBackground, Mode=TwoWay}"
+                                              IsEnabled="{Binding HasAcceptedConsent}" Margin="0,5,0,0"/>
+                                    <TextBlock Text="Foreground only by default. Recording pauses when Transformice is minimized or closed."
+                                               Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock Text="Chat to save" FontWeight="SemiBold" Margin="0,14,0,6"/>
+                                    <WrapPanel>
+                                        <CheckBox Content="Room chat" IsChecked="{Binding RecordRoom, Mode=TwoWay}" Margin="0,0,18,0"/>
+                                        <CheckBox Content="Tribe chat" IsChecked="{Binding RecordTribe, Mode=TwoWay}" Margin="0,0,18,0"/>
+                                        <CheckBox Content="Private messages" IsChecked="{Binding RecordPrivate, Mode=TwoWay}" IsEnabled="{Binding HasAcceptedConsent}"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="These choices control what is saved. Local OCR and OCR Test may process visible private chat even when private saving is off. Unknown channels are saved only when all three are on." Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
+                                    <TextBlock Text="Windows startup" Style="{StaticResource SectionHeading}"/>
+                                    <CheckBox Content="Start in the system tray when I sign in" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" IsEnabled="{Binding CanChangeStartup}"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Local data">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="4,16,14,18" MaxWidth="680" HorizontalAlignment="Left">
+                                    <TextBlock Text="Keep chat history" Style="{StaticResource SectionHeading}"/>
+                                    <TextBlock Text="Enter 0 to keep messages until you delete them." Style="{StaticResource Secondary}"/>
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <TextBox Width="76" Text="{Binding RetentionDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Days to keep chat history"/>
+                                        <TextBlock Text="days" VerticalAlignment="Center" Margin="8,0,7,0"/>
+                                        <Button Content="Save limit" Click="ApplyRetentionClick" Margin="7,0,0,0"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding RetentionStatus, Mode=OneWay}" Style="{StaticResource Secondary}"
+                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
+                                    <TextBlock Text="Encrypted backup" Style="{StaticResource SectionHeading}"/>
+                                    <TextBlock Text="Use a password with at least 12 characters." Style="{StaticResource Secondary}" TextWrapping="Wrap"/>
+                                    <PasswordBox x:Name="BackupPassword" MaxWidth="265" HorizontalAlignment="Left" Width="265" Margin="0,6,0,8"
+                                                 AutomationProperties.Name="Backup password"/>
+                                    <WrapPanel>
+                                        <Button Content="Create backup" Click="BackupClick" Margin="0,0,7,5"/>
+                                        <Button Content="Save decrypted copy" Click="DecryptBackupClick" Margin="0,0,0,5"/>
+                                    </WrapPanel>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
+                                    <TextBlock Text="Delete history" Style="{StaticResource SectionHeading}"/>
+                                    <TextBlock Text="{Binding Browser.DeletionTarget}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+                                    <WrapPanel>
+                                        <Button Content="Delete selected message" IsEnabled="{Binding Browser.HasMessage}" Click="DeleteMessageClick" Style="{StaticResource DangerButton}" Margin="0,0,7,5"/>
+                                        <Button Content="Delete selected conversation" IsEnabled="{Binding Browser.HasConversation}" Click="DeleteConversationClick" Style="{StaticResource DangerButton}" Margin="0,0,7,5"/>
+                                        <Button Content="Delete all history" Click="DeleteAllHistoryClick" Style="{StaticResource DangerButton}" Margin="0,0,0,5"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Advanced" x:Name="AdvancedSettings">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="4,16,14,18" MaxWidth="680" HorizontalAlignment="Left">
+                                    <TextBlock Text="Recording diagnostics" Style="{StaticResource SectionHeading}"/>
+                                    <TextBlock Text="{Binding RecordingStatus, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,9"/>
+                                    <UniformGrid Columns="2" Margin="0,0,0,12">
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.CaptureCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Captured frames" Style="{StaticResource Secondary}"/></DockPanel>
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.SuccessfulOcrCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Successful OCR runs" Style="{StaticResource Secondary}"/></DockPanel>
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.ParsedMessageCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Parsed messages" Style="{StaticResource Secondary}"/></DockPanel>
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.RejectedMessageCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Rejected lines" Style="{StaticResource Secondary}"/></DockPanel>
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.DuplicateCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Duplicates" Style="{StaticResource Secondary}"/></DockPanel>
+                                        <DockPanel Margin="0,0,22,6"><TextBlock Text="{Binding RecordingDiagnostics.SavedMessageCount, Mode=OneWay}" DockPanel.Dock="Right" FontWeight="SemiBold"/><TextBlock Text="Saved messages" Style="{StaticResource Secondary}"/></DockPanel>
+                                    </UniformGrid>
+                                    <TextBlock Text="Last recording error" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding LastRecordingErrorText, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Latest capture" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding LastCaptureStatus, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <StackPanel Visibility="{Binding LatestChatActionVisibility, Mode=OneWay}">
+                                        <TextBlock Text="Go to the newest messages in Transformice, then resume here. Recording starts with subsequent messages."
+                                                   Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                        <Button Content="Resume from latest chat" Command="{Binding ConfirmLatestChatCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Last rejection reason" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding LastRejectionReasonText, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Chat region" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding CalibrationSummary, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock Text="OCR engine" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding OcrEngineStatus, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Local database" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding DatabasePath, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock Text="Game session" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding SessionDetails, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <WrapPanel>
+                                        <Button Content="Open OCR test" Click="OpenOcrTest" Margin="0,0,7,5"/>
+                                        <Button Content="Open detailed journal" Click="OpenJournal" Margin="0,0,0,5"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="15,5">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding GameStatus, Mode=OneWay}" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel>
+                    <TextBlock x:Name="InlineError" Text="{Binding JournalError, Mode=OneWay}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Browser.Status, Mode=OneWay}" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Browser.Status}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.RowSpan="3" Background="{DynamicResource BackgroundBrush}" Visibility="{Binding ConsentVisibility, Mode=OneWay}" Panel.ZIndex="5">
+            <StackPanel MaxWidth="475" Margin="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Your local chat journal" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                <TextBlock Text="TFM Chat Logger examines an in-memory image of the active Transformice window to find the visible message list. Local OCR may read private messages visible in that list. Chat and game session times are saved only when you separately enable journal recording." TextWrapping="Wrap" LineHeight="21"/>
+                <CheckBox x:Name="CaptureConsentCheck" IsChecked="{Binding ConsentChecked, Mode=TwoWay}" Margin="0,16,0,10">
+                    <TextBlock Text="I consent to visible chat capture and local OCR." TextWrapping="Wrap"/>
+                </CheckBox>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ContinueConsentButton" Content="Continue" Command="{Binding AcceptConsentCommand}" IsEnabled="{Binding ConsentChecked}"
+                            Style="{StaticResource AccentButton}"/>
+                    <Button x:Name="CancelConsentButton" Content="Cancel" Command="{Binding CancelConsentCommand}"
+                            Visibility="{Binding CancelConsentVisibility, Mode=OneWay}" Margin="8,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

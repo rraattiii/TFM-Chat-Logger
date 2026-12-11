@@ -1,0 +1,289 @@
+{
+  "mingw-w64-ucrt-x86_64-brotli": {
+    "files": {
+      "libbrotlicommon.dll": "ucrt64/bin/libbrotlicommon.dll",
+      "libbrotlidec.dll": "ucrt64/bin/libbrotlidec.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-brotli",
+    "sha256": "e3257d4303fc0aca4c64f702d4c8cd766a321351c5e61927631c30bfdf2e7536",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-brotli-1.2.1-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-bzip2": {
+    "files": {
+      "libbz2-1.dll": "ucrt64/bin/libbz2-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-bzip2",
+    "sha256": "f03a2174034ddd2d96cecd34f617c5f8e2ef86c812b8d2bb3b8875257f2c8bfa",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-bzip2-1.0.8-4-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-curl": {
+    "files": {
+      "libcurl-4.dll": "ucrt64/bin/libcurl-4.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-curl",
+    "sha256": "e0d2d2a3b89cc3b61e7fd19199ba22fd0754279058fc35fb20ac5a73c515f653",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-curl-8.24.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-gettext-runtime": {
+    "files": {
+      "libintl-8.dll": "ucrt64/bin/libintl-8.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gettext-runtime",
+    "sha256": "ba693dda4ac375af76ce481ff3a6e7481286546cc7dc6d56c7021dae34084157",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-giflib": {
+    "files": {
+      "libgif-7.dll": "ucrt64/bin/libgif-7.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-giflib",
+    "sha256": "13454826342505ddff8f38e2646bb1ce70ad3356778a8a0142815e6e4ac2ec4e",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-giflib-6.1.3-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-jbigkit": {
+    "files": {
+      "libjbig-0.dll": "ucrt64/bin/libjbig-0.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-jbigkit",
+    "sha256": "19cca297cc393036972d6cef1c42e63271241a3334df4e573c980f05b2a825ad",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-jbigkit-2.2-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-leptonica": {
+    "files": {
+      "libleptonica-6.dll": "ucrt64/bin/libleptonica-6.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-leptonica",
+    "sha256": "2bdd380afc8d0eadb510224b470f1d7655990d34de67dffd3f1d85298008c16d",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-leptonica-1.87.0-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-lerc": {
+    "files": {
+      "libLerc.dll": "ucrt64/bin/libLerc.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-lerc",
+    "sha256": "c2b795319a42186e407410a7d4b78d9a7435c0a2c770d515477587814093becd",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-lerc-4.3.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libarchive": {
+    "files": {
+      "libarchive-13.dll": "ucrt64/bin/libarchive-13.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libarchive",
+    "sha256": "36b448b5129fa5555092c9bf2b98da9cd53be810019218ec4f370ab3c578b59a",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libarchive-3.8.11-3-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libb2": {
+    "files": {
+      "libb2-1.dll": "ucrt64/bin/libb2-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libb2",
+    "sha256": "dfb554635119d3c46adb00c9d0c589bb38d1cb0781b10ecf31de07ce388bd0c0",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libb2-0.98.1-3-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libdeflate": {
+    "files": {
+      "libdeflate.dll": "ucrt64/bin/libdeflate.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libdeflate",
+    "sha256": "eb22af2c0fa5c4873073fbc5f3741cc153a494d9e39fbadf33f0d8983f69bbe4",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libdeflate-1.27-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libgcc": {
+    "files": {
+      "libgcc_s_seh-1.dll": "ucrt64/bin/libgcc_s_seh-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libgcc",
+    "sha256": "bc0ae31c582e0847964b4c8c4b55bb2404a9b7ddce7ebf0b176b6693b76e0c62",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libgomp": {
+    "files": {
+      "libgomp-1.dll": "ucrt64/bin/libgomp-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libgomp",
+    "sha256": "ca3c10421830f19247c701bec9a2ac8f3d6514685c8c9d1733fd5c89fa2da3ef",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgomp-16.2.0-7-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libiconv": {
+    "files": {
+      "libiconv-2.dll": "ucrt64/bin/libiconv-2.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libiconv",
+    "sha256": "8a45dc317a285a036bddd79e01505d67b79e44ff49fc3f6e7177a5ea98d098cf",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libidn2": {
+    "files": {
+      "libidn2-0.dll": "ucrt64/bin/libidn2-0.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libidn2",
+    "sha256": "64d0be239a20c841919f5f3d085c77cb9c631e4ecbfcfb14ba7ca668b5026ebc",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libidn2-2.3.8-5-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libjpeg-turbo": {
+    "files": {
+      "libjpeg-8.dll": "ucrt64/bin/libjpeg-8.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libjpeg-turbo",
+    "sha256": "8eed77c1e0d6de7f8822687f7b1dfa32cda09394806ef67b23399e63de1a92a6",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libjpeg-turbo-3.2.1-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libpng": {
+    "files": {
+      "libpng16-16.dll": "ucrt64/bin/libpng16-16.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libpng",
+    "sha256": "6cc296f5029220e1a226c4bc50294212b20ab8fcabeb00b5a002667f4a882edc",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libpng-1.6.59-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libpsl": {
+    "files": {
+      "libpsl-5.dll": "ucrt64/bin/libpsl-5.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libpsl",
+    "sha256": "3e7ff095afb0443626e3b8496d78431429675c6af683c3610268a92600ad5b22",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libpsl-0.23.3-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libssh2": {
+    "files": {
+      "libssh2-1.dll": "ucrt64/bin/libssh2-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libssh2",
+    "sha256": "ee2cff90a12579e42cc3fd1362097f46b32b1f61b19a9137c70d4afe0251f3a9",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libssh2-1.11.1-4-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libstdc++": {
+    "files": {
+      "libstdc++-6.dll": "ucrt64/bin/libstdc++-6.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libstdc++",
+    "sha256": "4dd4b216b0e92ffa160127dd50620372609e98cb219ff1c5dcb9b3fbfe153253",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libstdc%2B%2B-16.2.0-7-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libtiff": {
+    "files": {
+      "libtiff-6.dll": "ucrt64/bin/libtiff-6.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libtiff",
+    "sha256": "258e08a91e6b1703d41730ffe6080c2a40968fe90896b45716c1b41042775076",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libtiff-4.7.2-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libunistring": {
+    "files": {
+      "libunistring-5.dll": "ucrt64/bin/libunistring-5.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libunistring",
+    "sha256": "4e95c884bba699a77973645ea39a106708c68011e40d793088a72e58ebbc25f5",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libunistring-1.5-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libwebp": {
+    "files": {
+      "libsharpyuv-0.dll": "ucrt64/bin/libsharpyuv-0.dll",
+      "libwebp-7.dll": "ucrt64/bin/libwebp-7.dll",
+      "libwebpmux-3.dll": "ucrt64/bin/libwebpmux-3.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libwebp",
+    "sha256": "34ff8396c403d484c8777ad49ad0fc06dfb94fadf6f14bcf84d50c45bc6fd17e",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-libwinpthread": {
+    "files": {
+      "libwinpthread-1.dll": "ucrt64/bin/libwinpthread-1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-libwinpthread",
+    "sha256": "521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-lz4": {
+    "files": {
+      "liblz4.dll": "ucrt64/bin/liblz4.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-lz4",
+    "sha256": "b8cbe52b573a301cc03770d1521b0ba0ee554f276683c2f2cb61ca9ebecf09fb",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-lz4-1.11.1-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-nghttp2": {
+    "files": {
+      "libnghttp2-14.dll": "ucrt64/bin/libnghttp2-14.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-nghttp2",
+    "sha256": "ce394855ca96785b75ec9b8bf03de29cded23770228131c1dc459f96a2ff087e",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-nghttp2-1.71.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-nghttp3": {
+    "files": {
+      "libnghttp3-9.dll": "ucrt64/bin/libnghttp3-9.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-nghttp3",
+    "sha256": "d2917a08bea179c0de58023d57fe8572f905b90f5d2f8d8798789bedfbbe5634",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-nghttp3-1.19.0-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-ngtcp2": {
+    "files": {
+      "libngtcp2-16.dll": "ucrt64/bin/libngtcp2-16.dll",
+      "libngtcp2_crypto_ossl-0.dll": "ucrt64/bin/libngtcp2_crypto_ossl-0.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-ngtcp2",
+    "sha256": "76e9803547b986f386d61b4dd2d6efd25ab51801a23e159b1f80d41f4157f9fc",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-ngtcp2-1.26.0-3-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-openjpeg2": {
+    "files": {
+      "libopenjp2-7.dll": "ucrt64/bin/libopenjp2-7.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openjpeg2",
+    "sha256": "2a4c148052b6f8e47abe5e98b29fd8942e2e3c17722ff00f172b1630897a10b9",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openjpeg2-2.5.4-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-openssl": {
+    "files": {
+      "libcrypto-4-x64.dll": "ucrt64/bin/libcrypto-4-x64.dll",
+      "libssl-4-x64.dll": "ucrt64/bin/libssl-4-x64.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-openssl",
+    "sha256": "13573870b96706a91d1670f641aaf9828d471105a272f14ef01eba9c9d66dfaf",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-4.1.1-2-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-tesseract-data-eng": {
+    "files": {
+      "tessdata/eng.traineddata": "ucrt64/share/tessdata/eng.traineddata"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-tesseract-data-eng",
+    "sha256": "543111e842aeebe248839902945b3883f9bf79b58787a1696d6ac211c13f7029",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tesseract-data-eng-4.1.0-3-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-tesseract-ocr": {
+    "files": {
+      "libtesseract-5.5.dll": "ucrt64/bin/libtesseract-5.5.dll",
+      "tesseract.exe": "ucrt64/bin/tesseract.exe"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-tesseract-ocr",
+    "sha256": "154046dd8196e0ce437d946d27d2b428f2edd87c5fcaca53dd5ce9fb6dde0927",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tesseract-ocr-5.5.5-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-xz": {
+    "files": {
+      "liblzma-5.dll": "ucrt64/bin/liblzma-5.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-xz",
+    "sha256": "7e4c5483916e2e8419c0804a570ddc1cf1e437f4ec88e245d8c4ebad8e30102d",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-xz-5.8.5-1-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-zlib": {
+    "files": {
+      "libz-1.dll": "ucrt64/bin/libz-1.dll",
+      "zlib1.dll": "ucrt64/bin/zlib1.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-zlib",
+    "sha256": "6fdf77245cf360cb487e5494178092fc6108fdc6271f8c058af84cf679be9356",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-3-any.pkg.tar.zst"
+  },
+  "mingw-w64-ucrt-x86_64-zstd": {
+    "files": {
+      "libzstd.dll": "ucrt64/bin/libzstd.dll"
+    },
+    "index": "https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-zstd",
+    "sha256": "d3595d9ea9f2f8dc40c497c7386a4a666479833d9b46cc3a4ea8b70cf524e0e5",
+    "url": "https://mirror.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zstd-1.6.0-1-any.pkg.tar.zst"
+  }
+}

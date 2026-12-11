@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="TFMChatLogger.App/TFMChatLogger.App.csproj" />
+  <Project Path="TFMChatLogger.Core/TFMChatLogger.Core.csproj" />
+  <Project Path="TFMChatLogger.Infrastructure/TFMChatLogger.Infrastructure.csproj" />
+  <Project Path="TFMChatLogger.Tests/TFMChatLogger.Tests.csproj" />
+</Solution>

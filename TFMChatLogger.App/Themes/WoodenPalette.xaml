@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#3A2D25"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#49382D"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#44342A"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#F0E3D1"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#D1BDA7"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#DFBE9C"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#261D17"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#715A49"/>
+    <SolidColorBrush x:Key="ControlBrush" Color="#382B23"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#504034"/>
+    <SolidColorBrush x:Key="SelectionBrush" Color="#624B3A"/>
+    <SolidColorBrush x:Key="ThumbBrush" Color="#A88D76"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#E7AF9C"/>
+    <SolidColorBrush x:Key="BadgeBrush" Color="#594637"/>
+    <SolidColorBrush x:Key="BlueAvatarBrush" Color="#38413D"/>
+    <SolidColorBrush x:Key="PlumAvatarBrush" Color="#4A373D"/>
+    <SolidColorBrush x:Key="GoldAvatarBrush" Color="#524133"/>
+</ResourceDictionary>

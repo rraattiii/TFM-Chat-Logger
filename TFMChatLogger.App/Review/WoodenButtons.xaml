@@ -1,0 +1,76 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <BitmapImage x:Key="AgedWoodGrain" UriSource="/TFMChatLogger.App;component/Assets/Wood/wood-button.png"/>
+    <ImageBrush x:Key="AgedWoodFace" ImageSource="{StaticResource AgedWoodGrain}" Stretch="Fill" Opacity=".11"
+                Viewbox="0.145,0.23,0.71,0.48" ViewboxUnits="RelativeToBoundingBox"/>
+    <SolidColorBrush x:Key="WoodButtonFill" Color="#564134"/>
+    <SolidColorBrush x:Key="WoodButtonSelected" Color="#674E3E"/>
+    <SolidColorBrush x:Key="WoodButtonLine" Color="#785F4C"/>
+    <SolidColorBrush x:Key="WoodButtonSelectedLine" Color="#96765B"/>
+    <SolidColorBrush x:Key="WoodButtonText" Color="#F0DFCA"/>
+
+    <Style x:Key="WoodFocus" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="Control">
+                <Rectangle Margin="4" RadiusX="2" RadiusY="2" Stroke="#CFB28F" StrokeThickness="1" StrokeDashArray="2,2"/>
+            </ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="CarvedChrome" TargetType="ButtonBase">
+        <Grid>
+            <Border x:Name="CarvedFace" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1,1,1,2" CornerRadius="3"/>
+            <Border Background="{StaticResource AgedWoodFace}" Margin="2,2,2,3" CornerRadius="2" IsHitTestVisible="False"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              RecognizesAccessKey="True"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="CarvedFace" Property="Background" Value="{StaticResource WoodButtonSelected}"/>
+                <Setter TargetName="CarvedFace" Property="BorderBrush" Value="{StaticResource WoodButtonSelectedLine}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="CarvedFace" Property="Background" Value="#352820"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="CarvedFace" Property="Opacity" Value=".4"/>
+                <Setter Property="Foreground" Value="#AD9884"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="CarvedControl" TargetType="ButtonBase">
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource WoodButtonText}"/>
+        <Setter Property="Padding" Value="12,4,12,5"/>
+        <Setter Property="Background" Value="{StaticResource WoodButtonFill}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource WoodButtonLine}"/>
+        <Setter Property="MinHeight" Value="29"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource WoodFocus}"/>
+        <Setter Property="Template" Value="{StaticResource CarvedChrome}"/>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource CarvedControl}"/>
+    <Style x:Key="SelectedNavigation" TargetType="Button" BasedOn="{StaticResource CarvedControl}">
+        <Setter Property="Background" Value="{StaticResource WoodButtonSelected}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource WoodButtonSelectedLine}"/>
+    </Style>
+    <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource SelectedNavigation}"/>
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource CarvedControl}">
+        <Setter Property="Foreground" Value="#EBC0AC"/>
+    </Style>
+    <Style x:Key="CarvedFilter" TargetType="ToggleButton" BasedOn="{StaticResource CarvedControl}">
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{StaticResource WoodButtonSelected}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource WoodButtonSelectedLine}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="SmallJournalAction" TargetType="Button" BasedOn="{StaticResource CarvedControl}">
+        <Setter Property="MinHeight" Value="27"/>
+        <Setter Property="Padding" Value="8,3,8,5"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+</ResourceDictionary>
