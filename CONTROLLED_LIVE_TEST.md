@@ -4,7 +4,7 @@ The earlier gameplay run was disarmed. Its metadata trace contained no approval 
 
 ## Start a test
 
-1. Exit the previous logger from its tray menu. Open the corrected executable in `release/controlled-live-test` and keep the adjacent `ocr` folder.
+1. Exit the previous logger from its tray menu. Open `TFMChatLogger.App.exe` in `release/consolidated-private-beta` and keep the adjacent `ocr` folder.
 2. Enter a private Transformice room on your account and use fictional chat. Accept visible-chat capture consent in the logger if prompted.
 3. Click **Start live test** and confirm the separate local journal authorization. Return to Transformice with the chat open. The logger shows **Live test authorized** while waiting for the foreground game, then **Recording** when recording starts.
 
@@ -14,6 +14,6 @@ The in-app flow requires no command line, approval file, or helper script. The l
 
 ## Verification
 
-The Release regression harness passed **364 assertions**. The pinned compact replay passed **15 assertions**. The native-window suite passed **25 checks** on rerun, including capture blocked while disarmed, the toolbar and tray transition, and five fictional saves after simulated confirmation. Its first run failed at the final consent-renewal recording check.
+The consolidated beta passed **378 Release regression assertions** and **15 compact replay assertions**. Its application and test source matches the approved expiry correction, which passed **25 controlled native-window checks** and **9 endurance assertions**. [Gameplay endurance evidence](GAMEPLAY_ENDURANCE.md)
 
-The published Windows x64 executable verified the runtime and all 42 pinned OCR files. A legacy launch without a permit was rejected. A disarmed smoke run exited cleanly with zero captures, OCR calls, or writes. No live gameplay session was started.
+The published Windows x64 executable passed its runtime probe, and all 42 pinned OCR files matched their hashes. A legacy launch without a permit was rejected. A disarmed smoke run exited cleanly with zero captures, OCR calls, or writes. Final live gameplay remains to be tested.
