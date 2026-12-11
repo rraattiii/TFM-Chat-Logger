@@ -292,6 +292,31 @@ public static partial class Program
         Check(browserFilters.Messages.Count==100 && browserFilters.SelectedChannel=="All channels" && browserFilters.SelectedDirection=="All directions","Clear restores the full paged journal");
         Check(browserFilters.Messages.Select(x=>x.Record.ObservedAt).SequenceEqual(browserFilters.Messages.Select(x=>x.Record.ObservedAt).Order()),
             "journal displays each page in chronological order");
+        var channelRows = browserFilters.Conversations.Where(row => row.Section == "Channels").ToArray();
+        Check(channelRows.Select(row => (row.Label, row.Count)).SequenceEqual(
+            [("All messages", 128), ("Room", 125), ("Tribe", 1), ("Whispers", 2)]),
+            "sidebar shows the supported channels and saved counts");
+        browserFilters.SelectedChannel = "Tribe";
+        browserFilters.SelectedConversation = channelRows[1];
+        Check(!browserFilters.HasConversation && !browserFilters.CanFilterChannel && browserFilters.SelectedChannel == "Room" &&
+            browserFilters.TotalPages == 2 && browserFilters.Messages.All(row => row.Record.Channel == ChatChannel.Room),
+            "room navigation pages through the full room channel without applying a previous filter");
+        browserFilters.SearchText = "message 124";
+        browserFilters.Search();
+        Check(browserFilters.Messages is [{ Record.Message: "message 124" }], "text search works inside a channel");
+        browserFilters.ClearSearch();
+        browserFilters.SelectedConversation = channelRows[3];
+        Check(browserFilters.Messages.Count == 2 && browserFilters.Messages.Any(row => row.Record.Recipient is null),
+            "Whispers includes messages with unknown recipients");
+        browserFilters.Refresh();
+        Check(browserFilters.SelectedConversation?.Key == channelRows[3].Key, "a journal refresh keeps the channel selected");
+        var channelExport = Path.Combine(Path.GetTempPath(), $"tfm-channel-{Guid.NewGuid():N}.txt");
+        try
+        {
+            Check(browserFilters.ExportSelected(channelExport, "TXT") == 2 &&
+                File.ReadAllText(channelExport).Contains("outgoing unknown"), "channel export is scoped to the selected channel");
+        }
+        finally { File.Delete(channelExport); }
         Check(store.Search(new JournalSearch(Text:"Zoë")).Messages.Single().Id==privateId,"search matches Unicode username");
         Check(store.Search(new JournalSearch(Text:"zoë")).Messages.Single().Id==privateId,"search folds Unicode username case");
         Check(store.Search(new JournalSearch(Text:"message 124",Channel:ChatChannel.Room)).TotalCount==1,"search combines content and channel");
@@ -302,6 +327,10 @@ public static partial class Program
         store.SetBookmarked(privateId,true);
         Check(store.Search(new JournalSearch(ConversationKey:"private:Zoë")).Messages.Single().IsBookmarked,"message bookmark persists");
         Check(store.Search(new JournalSearch(BookmarkedOnly:true)).TotalCount==1 && store.GetConversations().Single(x=>x.Key=="private:Zoë").BookmarkedCount==1,"bookmarked conversation count and filter");
+        browserFilters.Refresh();
+        Check(browserFilters.Conversations.Select(row => row.Section).Distinct().SequenceEqual(
+            ["Channels", "Favorites", "Bookmarks", "Recent conversations", "Unknown recipients"]),
+            "sidebar groups channel shortcuts, favorites, bookmarks, and recent or unresolved conversations in order");
         store.CorrectMessage(privateId,"corrected hello");store.CorrectMessage(privateId,"corrected again");
         Check(store.GetAll().Single(x=>x.Id==privateId) is { Message:"corrected again", OriginalRecognizedText:"private hello", IsCorrected:true },"manual correction preserves first recognized OCR text");
         var txt=Path.Combine(Path.GetTempPath(),$"tfm-export-{Guid.NewGuid():N}.txt");
@@ -937,7 +966,7 @@ public static partial class Program
                     journalWindow.Close();
                     journalStore.SetBookmarked(journalStore.GetAll().Single().Id,true);
                     var browser=new ConversationBrowserViewModel(journalStore);
-                    Check(browser.Conversations.Any(x=>x.Section=="Recent" && x.Key=="private:Zoë"),"main browser groups associated conversation");
+                    Check(browser.Conversations.Any(x=>x.Section=="Recent conversations" && x.Key=="private:Zoë"),"main browser groups associated conversation");
                     Check(browser.Conversations.Any(x=>x.Section=="Bookmarks" && x.Key=="bookmarks:private:Zoë"),"bookmarked conversations appear in sidebar");
                     browser.SelectedConversation=browser.Conversations.Single(x=>x.Key=="bookmarks:private:Zoë");
                     Check(browser.Messages.Count==1 && browser.Messages[0].Record.IsBookmarked,"bookmarked conversation filters to saved messages");
@@ -1027,6 +1056,17 @@ public static partial class Program
                     mainVm.ShowError("fixture error");
                     shell.UpdateLayout();
                     Check(Descendants<TextBlock>(shell).Any(x=>x.Name=="InlineError" && x.Text=="fixture error"),"errors appear in the main window outside Settings");
+                    shell.ShowPage(1);
+                    shell.UpdateLayout();
+                    var help = (System.Windows.Controls.Primitives.ToggleButton)shell.FindName("HowItWorksToggle");
+                    var helpPanel = (System.Windows.FrameworkElement)shell.FindName("HowItWorksPanel");
+                    Check(help.IsVisible && !helpPanel.IsVisible, "Settings help is visible as a collapsed toggle");
+                    help.IsChecked = true;
+                    shell.UpdateLayout();
+                    Check(helpPanel.IsVisible && Descendants<TextBlock>(helpPanel).Any(label => label.Text.Contains("Nothing is uploaded")),
+                        "Settings help expands to show the local storage note");
+                    help.IsChecked = false;
+                    shell.ShowPage(0);
                 var diagnosticTextBox=Descendants<TextBox>(window).Single(x=>x.IsReadOnly);
                 var binding=BindingOperations.GetBinding(diagnosticTextBox,TextBox.TextProperty);
                 if(binding?.Mode!=BindingMode.OneWay) throw new InvalidOperationException("Recognized text binding must be OneWay.");

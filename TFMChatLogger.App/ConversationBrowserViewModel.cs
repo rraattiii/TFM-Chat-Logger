@@ -8,17 +8,26 @@ using TFMChatLogger.Core;
 namespace TFMChatLogger.App;
 
 public sealed record ConversationRow(string Section, string Key, string Label, int Count,
-    string Preview, DateTimeOffset LatestAt, bool IsFavorite)
+    string Preview, DateTimeOffset LatestAt, bool IsFavorite, ChatChannel? ChannelScope = null)
 {
+    public bool IsChannelOverview => Key.Length == 0 || ChannelScope.HasValue;
+    public bool IsBookmarkView => Key.StartsWith("bookmarks:", StringComparison.Ordinal);
+    public string? ConversationKey => IsChannelOverview ? null : IsBookmarkView ? Key[10..] : Key;
     public string LatestLabel => LatestAt == DateTimeOffset.MinValue ? "" : LatestAt.ToLocalTime().ToString("g");
     public string DisplayName => Label.Contains(" · ", StringComparison.Ordinal)
         ? Label[(Label.IndexOf(" · ", StringComparison.Ordinal) + 3)..] : Label;
-    public string Kind => Key.Length == 0 ? "Local journal" :
+    public string Kind => ChannelScope switch
+    {
+        ChatChannel.Room => "Room chat",
+        ChatChannel.Tribe => "Tribe chat",
+        ChatChannel.Whisper => "Private messages",
+        _ => Key.Length == 0 ? "Local journal" :
         Key == "unresolved:private" ? "Private · unknown recipient" :
-        Key.StartsWith("bookmarks:", StringComparison.Ordinal) ? "Bookmarked messages" :
+        IsBookmarkView ? "Bookmarked messages" :
         Label.StartsWith("Private · ", StringComparison.Ordinal) ? "Private messages" :
         Label.StartsWith("Room · ", StringComparison.Ordinal) ? "Room chat" :
-        Label.StartsWith("Tribe · ", StringComparison.Ordinal) ? "Tribe chat" : "Unknown channel";
+        Label.StartsWith("Tribe · ", StringComparison.Ordinal) ? "Tribe chat" : "Unknown channel"
+    };
     public string PreviewLine => Preview.Replace('\r', ' ').Replace('\n', ' ');
     public string Initials => JournalLabels.Initials(DisplayName);
     public int AvatarColor => JournalLabels.ColorIndex(DisplayName);
@@ -152,17 +161,37 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     public string SelectedConversationLabel => SelectedConversation?.Label ?? "All messages";
     public string SelectedConversationTitle => SelectedConversation?.DisplayName ?? "All messages";
     public string SelectedConversationSubtitle => SelectedConversation?.Kind ?? "Local journal";
-    public bool HasConversation => SelectedConversation is { Key.Length: > 0 };
-    public bool ShowMessageChannel => !HasConversation || SelectedConversation!.Key.StartsWith("bookmarks:", StringComparison.Ordinal);
+    public bool HasConversation => SelectedConversation is { IsChannelOverview: false };
+    public bool ShowMessageChannel => SelectedConversation is null or { Key: "" } or { IsBookmarkView: true };
     public bool HasMessage => SelectedMessage is not null;
     public string DeletionTarget => HasMessage
         ? $"Selected in Journal: {SelectedMessage!.SenderLabel}, {SelectedMessage.TimeLabel}"
         : HasConversation ? $"Selected conversation: {SelectedConversationTitle}" : "Select a message or conversation in Journal.";
     public string FavoriteLabel => SelectedConversation?.IsFavorite == true ? "★ Remove favorite" : "☆ Favorite conversation";
+    public string ExportLabel => HasConversation ? "_Export conversation" :
+        SelectedConversation?.ChannelScope is null ? "_Export all messages" : "_Export channel";
     public string SearchText { get => _searchText; set { _searchText = value; Changed(); NotifySearch(); } }
     public DateTime? FromDate { get => _fromDate; set { if(_fromDate==value)return; _fromDate = value; Changed(); _page=0; RequestPage(); } }
     public DateTime? ToDate { get => _toDate; set { if(_toDate==value)return; _toDate = value; Changed(); _page=0; RequestPage(); } }
-    public string SelectedChannel { get => _channel; set { if(_channel==value)return; _channel = value; Changed(); _page=0; RequestPage(); } }
+    public bool CanFilterChannel => SelectedConversation?.ChannelScope is null;
+    public string SelectedChannel
+    {
+        get => SelectedConversation?.ChannelScope switch
+        {
+            ChatChannel.Room => "Room",
+            ChatChannel.Tribe => "Tribe",
+            ChatChannel.Whisper => "Private",
+            _ => _channel
+        };
+        set
+        {
+            if (!CanFilterChannel || _channel == value) return;
+            _channel = value;
+            Changed();
+            _page = 0;
+            RequestPage();
+        }
+    }
     public string SelectedDirection { get => _direction; set { if(_direction==value)return; _direction = value; Changed(); _page=0; RequestPage(); } }
     public string CorrectionText { get => _correctionText; set { _correctionText = value; Changed(); } }
     public string Status { get => _status; private set { _status = value; Changed(); } }
@@ -172,7 +201,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     public bool CanPrevious => _page > 0;
     public bool CanNext => _page + 1 < TotalPages;
     public bool HasSearch => !string.IsNullOrWhiteSpace(SearchText) || FromDate.HasValue || ToDate.HasValue ||
-        SelectedChannel != "All channels" || SelectedDirection != "All directions";
+        (CanFilterChannel && SelectedChannel != "All channels") || SelectedDirection != "All directions";
     public bool IsEmpty => Messages.Count == 0;
     public string EmptyTitle => HasSearch ? "No matching messages" : "No messages yet";
     public string EmptyHint => HasSearch ? "Try another search or clear your filters." :
@@ -206,7 +235,10 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
             var selectedKey = SelectedConversation?.Key ?? "";
             var rows = new List<ConversationRow>
             {
-                new("Overview", "", "All messages", summaries.Sum(x => x.MessageCount), "Saved conversations", DateTimeOffset.MinValue, false)
+                new("Channels", "", "All messages", summaries.Sum(x => x.MessageCount), "", DateTimeOffset.MinValue, false),
+                ChannelRow("channel:room", "Room", ChatChannel.Room),
+                ChannelRow("channel:tribe", "Tribe", ChatChannel.Tribe),
+                ChannelRow("channel:whispers", "Whispers", ChatChannel.Whisper)
             };
             foreach (var summary in summaries.Where(x=>x.IsFavorite).OrderByDescending(x=>x.LatestAt))
                 rows.Add(new("Favorites",summary.Key,summary.Label,summary.MessageCount,summary.LatestPreview,summary.LatestAt,true));
@@ -217,7 +249,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
                          .ThenByDescending(x => x.LatestAt))
             {
                 var section = summary.Key == "unresolved:private" ? "Unknown recipients" :
-                    "Recent";
+                    "Recent conversations";
                 rows.Add(new(section, summary.Key, summary.Label, summary.MessageCount,
                     summary.LatestPreview, summary.LatestAt, summary.IsFavorite));
             }
@@ -231,6 +263,10 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
             finally { _applyingConversations = false; }
             _selectedConversation = Conversations.FirstOrDefault(x => x.Key == selectedKey) ?? Conversations[0];
             NotifyConversation();
+
+            ConversationRow ChannelRow(string key, string label, ChatChannel channel) =>
+                new("Channels", key, label, summaries.Where(summary => summary.Channel == channel).Sum(summary => summary.MessageCount),
+                    "", DateTimeOffset.MinValue, false, channel);
     }
 
     private void NotifyConversation()
@@ -238,7 +274,8 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
         Changed(nameof(SelectedConversation)); Changed(nameof(SelectedConversationLabel));
         Changed(nameof(SelectedConversationTitle)); Changed(nameof(SelectedConversationSubtitle));
         Changed(nameof(HasConversation)); Changed(nameof(FavoriteLabel)); Changed(nameof(DeletionTarget));
-        Changed(nameof(ShowMessageChannel));
+        Changed(nameof(ShowMessageChannel)); Changed(nameof(ExportLabel));
+        Changed(nameof(SelectedChannel)); Changed(nameof(CanFilterChannel));
     }
 
     private void NotifySearch()
@@ -259,16 +296,14 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     public void PreviousPage() { if (CanPrevious) { _page--; RequestPage(); } }
 
     private JournalSearch Query(int page) => new(
-        string.IsNullOrEmpty(SelectedConversation?.Key) ? null :
-            SelectedConversation.Key.StartsWith("bookmarks:",StringComparison.Ordinal) ?
-                SelectedConversation.Key[10..] : SelectedConversation.Key,
+        SelectedConversation?.ConversationKey,
         SearchText,
         FromDate is { } from ? new DateTimeOffset(from.Date) : null,
         ToDate is { } to ? new DateTimeOffset(to.Date.AddDays(1)) : null,
         SelectedChannel switch { "Private" => ChatChannel.Whisper, "Room" => ChatChannel.Room,
             "Tribe" => ChatChannel.Tribe, _ => null },
         SelectedDirection switch { "Incoming" => ChatDirection.Incoming, "Outgoing" => ChatDirection.Outgoing, _ => null },
-        page, PageSize, SelectedConversation?.Key.StartsWith("bookmarks:",StringComparison.Ordinal)==true);
+        page, PageSize, SelectedConversation?.IsBookmarkView == true);
 
     private void LoadPage()
     {
@@ -342,8 +377,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
 
     public void ToggleFavorite()
     {
-        if (SelectedConversation is not { Key.Length: > 0 } row) return;
-        var key = row.Key.StartsWith("bookmarks:",StringComparison.Ordinal) ? row.Key[10..] : row.Key;
+        if (SelectedConversation is not { ConversationKey: { } key } row) return;
         try { _store.SetFavorite(key, !row.IsFavorite); Refresh(); }
         catch (Exception ex) { Status = ex.Message; }
     }
@@ -367,8 +401,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     }
     public void DeleteSelectedConversation()
     {
-        if (SelectedConversation is not { Key.Length: > 0 } row) return;
-        var key = row.Key.StartsWith("bookmarks:",StringComparison.Ordinal) ? row.Key[10..] : row.Key;
+        if (SelectedConversation?.ConversationKey is not { } key) return;
         try { var count = _store.DeleteConversation(key); Refresh(); Status = $"Deleted {count} messages locally."; }
         catch (Exception ex) { Status = ex.Message; }
     }
@@ -379,9 +412,8 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     }
     public int ExportSelected(string path, string format)
     {
-        var key = SelectedConversation?.Key;
-        if (key?.StartsWith("bookmarks:",StringComparison.Ordinal)==true) key=key[10..];
-        var count = JournalExportService.Export(_store, key, path, format);
+        var row = SelectedConversation;
+        var count = JournalExportService.Export(_store, row?.ConversationKey, path, format, row?.ChannelScope);
         Status = $"Exported {count} messages to {path}";
         return count;
     }
@@ -398,8 +430,7 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
 
     public async Task ToggleFavoriteAsync()
     {
-        if(SelectedConversation is not { Key.Length: > 0 } row) return;
-        var key=row.Key.StartsWith("bookmarks:",StringComparison.Ordinal) ? row.Key[10..] : row.Key;
+        if (SelectedConversation is not { ConversationKey: { } key } row) return;
         try { await Task.Run(()=>_store.SetFavorite(key,!row.IsFavorite)); await RefreshAsync(); }
         catch(Exception ex) { Status=ex.Message; }
     }
@@ -421,9 +452,9 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
         try { await Task.Run(()=>_store.DeleteMessage(id)); await RefreshAsync(); Status="Message deleted locally."; }
         catch(Exception ex) { Status=ex.Message; }
     }
-    internal async Task DeleteConversationAsync(string selectedKey)
+    internal async Task DeleteConversationAsync(ConversationRow row)
     {
-        var key=selectedKey.StartsWith("bookmarks:",StringComparison.Ordinal) ? selectedKey[10..] : selectedKey;
+        if (row.ConversationKey is not { } key) return;
         try { var count=await Task.Run(()=>_store.DeleteConversation(key)); await RefreshAsync(); Status=$"Deleted {count} messages locally."; }
         catch(Exception ex) { Status=ex.Message; }
     }
@@ -444,10 +475,9 @@ public sealed class ConversationBrowserViewModel : INotifyPropertyChanged
     }
     public async Task<int> ExportSelectedAsync(string path,string format)
     {
-        var key=SelectedConversation?.Key;
-        if(key?.StartsWith("bookmarks:",StringComparison.Ordinal)==true) key=key[10..];
-        Status="Exporting selected conversation locally...";
-        var count=await Task.Run(()=>JournalExportService.Export(_store,key,path,format));
+        var row = SelectedConversation;
+        Status="Exporting messages locally...";
+        var count=await Task.Run(()=>JournalExportService.Export(_store,row?.ConversationKey,path,format,row?.ChannelScope));
         Status=$"Exported {count} messages to {path}";
         return count;
     }

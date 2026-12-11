@@ -433,4 +433,30 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <DataTemplate x:Key="JournalChannelRow">
+        <DockPanel Margin="10,4,10,4" MinHeight="18">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Secondary}"
+                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="JournalHelp">
+        <StackPanel Margin="0,0,0,16" TextElement.Foreground="{DynamicResource TextBrush}">
+            <StackPanel.Resources>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="Margin" Value="0,0,0,4"/>
+                </Style>
+            </StackPanel.Resources>
+            <TextBlock Text="1. Open Transformice and keep the chat panel open."/>
+            <TextBlock Text="2. Start TFM Chat Logger and allow capture when asked."/>
+            <TextBlock Text="3. The app uses local OCR to read the visible chat list."/>
+            <TextBlock Text="4. Saved messages appear in the journal automatically when recording is on."/>
+            <TextBlock Text="5. Recording pauses when the game is minimized."/>
+            <TextBlock Text="6. Private-message saving is off by default. You can turn it on in Settings."/>
+            <TextBlock Text="Messages are stored locally on your PC. Nothing is uploaded."
+                       FontWeight="SemiBold" Margin="0,6,0,0"/>
+        </StackPanel>
+    </DataTemplate>
 </ResourceDictionary>

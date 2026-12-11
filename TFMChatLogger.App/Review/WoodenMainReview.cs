@@ -107,6 +107,13 @@ internal static class WoodenMainReview
                 Find<Button>("CaptureConsentButton").IsVisible && Find<FrameworkElement>("AutomaticRecordingCheck").IsVisible,
                 "Recording and consent settings");
             Save(window, "settings.png");
+            var help = Find<ToggleButton>("HowItWorksToggle");
+            Verify(help.IsVisible && !Find<FrameworkElement>("HowItWorksPanel").IsVisible, "Help starts collapsed");
+            help.IsChecked = true;
+            await LayoutAsync();
+            Verify(Find<FrameworkElement>("HowItWorksPanel").IsVisible, "Settings help opens inline");
+            Save(window, "how-it-works.png");
+            help.IsChecked = false;
             settings.SelectedIndex = 1;
             await LayoutAsync();
             var confirmation = new WoodenConfirmation(window, "Delete all chat history",

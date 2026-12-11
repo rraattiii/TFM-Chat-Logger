@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Windows;
-using System.Windows.Data;
 
 namespace TFMChatLogger.App;
 
@@ -37,13 +35,4 @@ public static class JournalTheme
         }
         if (!ReferenceEquals(current, palette)) dictionaries[0] = palette;
     }
-}
-
-public sealed class SectionHeaderVisibility : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        Equals(value, "Overview") ? Visibility.Collapsed : Visibility.Visible;
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        System.Windows.Data.Binding.DoNothing;
 }

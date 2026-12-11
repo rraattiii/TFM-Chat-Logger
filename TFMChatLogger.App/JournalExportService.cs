@@ -8,7 +8,8 @@ namespace TFMChatLogger.App;
 
 public static class JournalExportService
 {
-    public static int Export(IJournalBrowserStore store, string? conversationKey, string destinationPath, string format)
+    public static int Export(IJournalBrowserStore store, string? conversationKey, string destinationPath, string format,
+        ChatChannel? channel = null)
     {
         format = format.ToUpperInvariant();
         if (format is not ("TXT" or "CSV" or "JSON")) throw new ArgumentException("Choose TXT, CSV, or JSON.", nameof(format));
@@ -21,11 +22,12 @@ public static class JournalExportService
             if (format == "JSON") writer!.WriteStartArray();
             if (format == "CSV") text!.WriteLine("Id,SessionId,Sender,Recipient,Message,OriginalRecognizedText,ObservedAt,Channel,Direction,RecognitionStatus,IsCorrected,IsBookmarked,CorrectedSender");
 
-            var first = store.Search(new JournalSearch(ConversationKey: conversationKey, PageSize: 500));
+            var query = new JournalSearch(ConversationKey: conversationKey, Channel: channel, PageSize: 500);
+            var first = store.Search(query);
             var pages = Math.Max(1, (int)Math.Ceiling(first.TotalCount / 500.0));
             for (var page = pages - 1; page >= 0; page--)
             {
-                var result = page == 0 ? first : store.Search(new JournalSearch(ConversationKey: conversationKey, Page: page, PageSize: 500));
+                var result = page == 0 ? first : store.Search(query with { Page = page });
                 foreach (var message in result.Messages)
                 {
                     if (format == "JSON") JsonSerializer.Serialize(writer!, message);

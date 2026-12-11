@@ -327,9 +327,9 @@ public partial class MainWindow:Window
     }
     private async void DeleteConversationClick(object sender,RoutedEventArgs e)
     {
-        if(Browser.SelectedConversation is not { Key.Length: > 0 } selected) return;
+        if (Browser.SelectedConversation is not { IsChannelOverview: false } selected) return;
         if (!ConfirmPermanentChange("Delete conversation", $"Delete every saved message in {selected.Label}?")) return;
-        await MaintainJournalAsync(() => Browser.DeleteConversationAsync(selected.Key));
+        await MaintainJournalAsync(() => Browser.DeleteConversationAsync(selected));
         await _journalViewModel.RefreshAsync();
     }
     private async void DeleteAllHistoryClick(object sender,RoutedEventArgs e)
@@ -363,7 +363,7 @@ public partial class MainWindow:Window
     private async void ExportClick(object sender,RoutedEventArgs e)
     {
         if(sender is not FrameworkElement { Tag: string format }) return;
-        var dialog=new Microsoft.Win32.SaveFileDialog { Title="Export conversation to a new file",Filter=$"{format} files (*.{format.ToLowerInvariant()})|*.{format.ToLowerInvariant()}|All files (*.*)|*.*",FileName="tfm-chat-export."+format.ToLowerInvariant(),OverwritePrompt=false };
+        var dialog=new Microsoft.Win32.SaveFileDialog { Title="Export journal messages",Filter=$"{format} files (*.{format.ToLowerInvariant()})|*.{format.ToLowerInvariant()}|All files (*.*)|*.*",FileName="tfm-chat-export."+format.ToLowerInvariant(),OverwritePrompt=false };
         if(dialog.ShowDialog(this)!=true) return;
         try
         {

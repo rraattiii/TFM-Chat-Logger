@@ -106,41 +106,43 @@
                                 <ListBox.GroupStyle>
                                     <GroupStyle>
                                         <GroupStyle.HeaderTemplate><DataTemplate>
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Secondary}" FontWeight="SemiBold" Margin="10,12,4,4">
-                                                <TextBlock.Visibility>
-                                                    <Binding Path="Name">
-                                                        <Binding.Converter>
-                                                            <local:SectionHeaderVisibility/>
-                                                        </Binding.Converter>
-                                                    </Binding>
-                                                </TextBlock.Visibility>
-                                            </TextBlock>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Secondary}" FontWeight="SemiBold" Margin="10,12,4,4"/>
                                         </DataTemplate></GroupStyle.HeaderTemplate>
                                     </GroupStyle>
                                 </ListBox.GroupStyle>
                                 <ListBox.ItemTemplate><DataTemplate>
-                                    <Grid Height="49" Margin="8,1,5,1">
-                                        <Grid.ToolTip>
-                                            <StackPanel MaxWidth="320">
-                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding PreviewLine}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                            </StackPanel>
-                                        </Grid.ToolTip>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="41"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                        <Border Style="{StaticResource Avatar}" Grid.RowSpan="2">
-                                            <TextBlock Text="{Binding Initials}" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
-                                                   FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding CompactTimeLabel}" Style="{StaticResource Secondary}" FontSize="11"
-                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" MaxWidth="52" TextTrimming="CharacterEllipsis" Margin="5,0,0,0"/>
-                                        <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Top" Margin="0,2,0,0">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Secondary}"
-                                                       FontSize="11" Margin="5,0,0,0"/>
-                                            <TextBlock Text="{Binding PreviewLine}" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
+                                    <Grid>
+                                        <ContentPresenter x:Name="ChannelNavigation" Content="{Binding}"
+                                                          ContentTemplate="{StaticResource JournalChannelRow}" Visibility="Collapsed"/>
+                                        <Grid x:Name="ConversationNavigation" Height="49" Margin="8,1,5,1">
+                                            <Grid.ToolTip>
+                                                <StackPanel MaxWidth="320">
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding PreviewLine}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </Grid.ToolTip>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="41"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                            <Border Style="{StaticResource Avatar}" Grid.RowSpan="2">
+                                                <TextBlock Text="{Binding Initials}" Foreground="{DynamicResource TextBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                                       FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding CompactTimeLabel}" Style="{StaticResource Secondary}" FontSize="11"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" MaxWidth="52" TextTrimming="CharacterEllipsis" Margin="5,0,0,0"/>
+                                            <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Top" Margin="0,2,0,0">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Secondary}"
+                                                           FontSize="11" Margin="5,0,0,0"/>
+                                                <TextBlock Text="{Binding PreviewLine}" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </Grid>
                                     </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsChannelOverview}" Value="True">
+                                            <Setter TargetName="ConversationNavigation" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="ChannelNavigation" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate></ListBox.ItemTemplate>
                             </ListBox>
                         </DockPanel>
@@ -160,7 +162,7 @@
                                 <Button Style="{StaticResource ToolbarIcon}" ToolTip="Conversation options" AutomationProperties.Name="Conversation options" Click="OpenMenuClick">
                                     <Button.ContextMenu><local:JournalContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                         <MenuItem Header="{Binding Browser.FavoriteLabel, Mode=OneWay}" IsEnabled="{Binding Browser.HasConversation}" Click="FavoriteClick"/>
-                                        <MenuItem Header="_Export conversation">
+                                        <MenuItem Header="{Binding Browser.ExportLabel, Mode=OneWay}">
                                             <MenuItem Header="Text (.txt)" Tag="TXT" Click="ExportClick"/>
                                             <MenuItem Header="CSV (.csv)" Tag="CSV" Click="ExportClick"/>
                                             <MenuItem Header="JSON (.json)" Tag="JSON" Click="ExportClick"/>
@@ -210,7 +212,7 @@
                         </DockPanel>
                         <WrapPanel Grid.Row="2" Margin="18,0,16,8" Visibility="{Binding IsChecked, ElementName=FiltersToggle, Converter={StaticResource BoolVisible}}">
                             <ComboBox Width="118" ItemsSource="{Binding Browser.ChannelOptions}" SelectedItem="{Binding Browser.SelectedChannel}"
-                                      AutomationProperties.Name="Channel filter" Margin="0,0,7,5"/>
+                                      IsEnabled="{Binding Browser.CanFilterChannel}" AutomationProperties.Name="Channel filter" Margin="0,0,7,5"/>
                             <ComboBox Width="122" ItemsSource="{Binding Browser.DirectionOptions}" SelectedItem="{Binding Browser.SelectedDirection}"
                                       AutomationProperties.Name="Direction filter" Margin="0,0,7,5"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,7,5">
@@ -345,21 +347,26 @@
                         <TabItem Header="General">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="4,16,14,18" MaxWidth="680" HorizontalAlignment="Left">
+                                    <ToggleButton x:Name="HowItWorksToggle" Content="How it works" Style="{StaticResource FilterToggle}"
+                                                  HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                                    <ContentControl x:Name="HowItWorksPanel" Content="{Binding}" ContentTemplate="{StaticResource JournalHelp}"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Visibility="{Binding IsChecked, ElementName=HowItWorksToggle, Converter={StaticResource BoolVisible}}"/>
                                     <TextBlock Text="Appearance" Style="{StaticResource SectionHeading}"/>
-                                    <CheckBox Content="Light theme" IsChecked="{Binding UseLightTheme, Mode=TwoWay}" Margin="0,0,0,5"/>
+                                    <CheckBox Content="Use light theme" IsChecked="{Binding UseLightTheme, Mode=TwoWay}" Margin="0,0,0,5"/>
                                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,17"/>
                                     <TextBlock Text="Chat recording" Style="{StaticResource SectionHeading}"/>
                                     <Button x:Name="CaptureConsentButton" Content="{Binding CaptureConsentAction}" Command="{Binding ChangeCaptureConsentCommand}"
                                             IsEnabled="{Binding CanChangeCaptureConsent}"
                                             HorizontalAlignment="Left" Margin="0,0,0,8"/>
-                                    <CheckBox x:Name="JournalConsentCheck" Content="Allow this app to save visible chat on this PC" IsChecked="{Binding JournalConsent, Mode=TwoWay}"
+                                    <CheckBox x:Name="JournalConsentCheck" Content="Save chat on this PC" IsChecked="{Binding JournalConsent, Mode=TwoWay}"
                                               IsEnabled="{Binding HasAcceptedConsent}" Margin="0,0,0,5"/>
-                                    <CheckBox x:Name="AutomaticRecordingCheck" Content="Record automatically when Transformice is available" IsChecked="{Binding RecordingEnabled, Mode=TwoWay}"
+                                    <CheckBox x:Name="AutomaticRecordingCheck" Content="Record automatically" IsChecked="{Binding RecordingEnabled, Mode=TwoWay}"
                                               IsEnabled="{Binding HasAcceptedConsent}"/>
-                                    <CheckBox Content="Record while other apps are in front of Transformice"
+                                    <CheckBox Content="Record when Transformice is in the background"
                                               IsChecked="{Binding RecordInBackground, Mode=TwoWay}"
                                               IsEnabled="{Binding HasAcceptedConsent}" Margin="0,5,0,0"/>
-                                    <TextBlock Text="Foreground only by default. Recording pauses when Transformice is minimized or closed."
+                                    <TextBlock Text="Recording pauses when Transformice is minimized or closed."
                                                Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                     <TextBlock Text="Chat to save" FontWeight="SemiBold" Margin="0,14,0,6"/>
                                     <WrapPanel>
