@@ -64,13 +64,21 @@
                     </StackPanel>
                 </Border>
                 <Button x:Name="RecordingPause" Content="{Binding PauseButtonLabel, Mode=OneWay}" Command="{Binding TogglePauseCommand}"
-                        ToolTip="{Binding PauseButtonHint}" IsEnabled="{Binding CanPause}" MinWidth="67" Margin="0,0,7,0"/>
+                        ToolTip="{Binding PauseButtonHint}" IsEnabled="{Binding CanPause}"
+                        Visibility="{Binding PauseActionVisibility}" MinWidth="67" Margin="0,0,7,0"/>
+                <Button x:Name="StartLiveTest" Content="Start live test" Click="StartLiveTestClick" IsEnabled="{Binding CanStartLiveTest}"
+                        Visibility="{Binding StartLiveTestVisibility}" Margin="0,0,7,0"/>
                 <Button x:Name="SettingsNav" Content="Settings" Click="ShowSettingsClick"
                         Visibility="{Binding IsSelected, ElementName=JournalPage, Converter={StaticResource BoolVisible}}"/>
                 <Button x:Name="JournalNav" Content="Back to journal" Click="ShowJournalClick"
                         Visibility="{Binding IsSelected, ElementName=SettingsPage, Converter={StaticResource BoolVisible}}"/>
             </StackPanel>
         </Grid>
+
+        <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                Margin="11,0,11,5" Padding="8,4" Visibility="{Binding StartLiveTestVisibility}">
+            <TextBlock Text="{Binding RecordingStatus, Mode=OneWay}" TextWrapping="Wrap"/>
+        </Border>
 
         <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                 Margin="11,0,11,5" Padding="8,4" Visibility="{Binding LatestChatActionVisibility, Mode=OneWay}">

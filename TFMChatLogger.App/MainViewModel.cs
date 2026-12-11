@@ -27,6 +27,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _retentionDraft;
     private string _retentionStatus = "";
     private string? _restriction;
+    private ControlledGameplayApproval? _liveTest;
     private bool _requestConsent;
     private readonly object _sessionGate = new();
     internal Func<Task>? StopDiagnosticAsync { private get; set; }
@@ -82,11 +83,63 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string RecordingStatus => _recording.Detail;
     public string CompactRecordingStatus => _recording.Label;
     public bool IsCaptureActive => _recording.Active;
+    public bool IsLiveTestBlocked => _liveTest is { CaptureAllowed: false };
+    public Visibility StartLiveTestVisibility => _liveTest is { Armed: false } ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PauseActionVisibility => IsLiveTestBlocked ? Visibility.Collapsed : Visibility.Visible;
+    public bool CanStartLiveTest => _liveTest is { Armed: false } && _state.HasAcceptedConsent &&
+        !_state.IsPaused && _restriction is null && _monitor.IsGameRunning;
+    public string LiveTestWindowTitle => _liveTest is null ? "" : IsLiveTestBlocked
+        ? "TFM Chat Logger · Gameplay Capture Disarmed"
+        : "TFM Chat Logger · Controlled Gameplay";
+
+    internal void ConfigureLiveTest(ControlledGameplayApproval approval)
+    {
+        _liveTest = approval;
+        RefreshLiveTest();
+    }
+
+    internal void AuthorizeLiveTest()
+    {
+        if (!CanStartLiveTest || _liveTest is not { } approval) return;
+        var current = _settings.Load();
+        if (!current.HasAcceptedConsent || current.IsPaused) return;
+        try
+        {
+            approval.Authorize(() => Save(current with
+            {
+                JournalConsent = true,
+                JournalConsentAt = current.JournalConsent && current.JournalConsentAt.HasValue
+                    ? current.JournalConsentAt : DateTimeOffset.UtcNow,
+                RecordingEnabled = true
+            }));
+            JournalError = "";
+            RefreshLiveTest();
+        }
+        catch (Exception ex) { JournalError = ex.Message; }
+    }
+
+    internal void RefreshLiveTest()
+    {
+        NotifyPauseState();
+        Changed(nameof(StartLiveTestVisibility));
+        Changed(nameof(PauseActionVisibility));
+        Changed(nameof(LiveTestWindowTitle));
+        Changed(nameof(LastCaptureStatus));
+        Changed(nameof(LatestChatActionVisibility));
+    }
 
     private readonly record struct RecordingDisplay(string Label, string Detail, bool Active = false);
 
     private RecordingDisplay GetRecordingDisplay()
     {
+        if (IsLiveTestBlocked)
+        {
+            if (_liveTest!.Armed) return new("Live test expired", "Open the logger again to authorize a new test.");
+            if (!_state.HasAcceptedConsent) return new("Capture disarmed", "Allow visible chat capture, then choose Start live test.");
+            return _monitor.IsGameRunning
+                ? new("Capture disarmed", "In a private room with fictional chat, choose Start live test.")
+                : new("Capture disarmed", "Open Transformice and enter a private room, then choose Start live test.");
+        }
         if (_restriction is { } transition) return new(transition, "Waiting for capture and journal writes to finish.");
         if (_state.IsPaused) return new("Paused", "Paused — choose Resume to calibrate or record");
         if (!_state.HasAcceptedConsent) return new("Recording off", "Accept screen capture consent to use OCR.");
@@ -114,6 +167,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (_capture is not IAutomaticChatRegionCapture &&
             (!_state.RecordingRegionConfirmed || _state.Region is not { IsValid: true }))
             return new("Chat setup needed", "Preview and confirm the chat-only region.");
+        if (_liveTest is { CaptureAllowed: true } && _monitor.IsGameRunning && !_state.RecordInBackground)
+            return new("Live test authorized", "Switch back to Transformice with its chat open to begin recording.");
         return _monitor.IsGameRunning
             ? new("Waiting for visible chat", _state.RecordInBackground
                 ? "Restore Transformice and keep its chat open."
@@ -124,7 +179,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public JournalRecordingDiagnostics RecordingDiagnostics => _journal.Diagnostics;
     public string LastRecordingErrorText => _journal.Diagnostics.LastRecordingError ?? "None";
     public string LastRejectionReasonText => _journal.Diagnostics.LastRejectionReason ?? "None";
-    public string LastCaptureStatus => _journal.Diagnostics.CaptureOutcome switch
+    public string LastCaptureStatus => IsLiveTestBlocked ? RecordingStatus : _journal.Diagnostics.CaptureOutcome switch
     {
         ChatCaptureOutcome.Accepted => "Chat area verified",
         ChatCaptureOutcome.Unchanged => "Chat image unchanged",
@@ -135,7 +190,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ChatCaptureOutcome.RegionUnverified => "Game frame returned. The chat area could not be verified.",
         _ => "Waiting for a capture attempt"
     };
-    public Visibility LatestChatActionVisibility => _journal.NeedsLatestChat ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LatestChatActionVisibility => !IsLiveTestBlocked && _journal.NeedsLatestChat
+        ? Visibility.Visible : Visibility.Collapsed;
     public ICommand ConfirmLatestChatCommand => new RelayCommand(_ => _journal.ConfirmLatestChat());
     public string CalibrationSummary => _capture is IAutomaticChatRegionCapture
         ? "Automatic. Locates the visible message area as the game layout changes."
@@ -150,7 +206,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string PauseButtonLabel => _restriction ?? (_state.IsPaused ? "Resume" : "Pause");
     public string PauseButtonHint => IsPaused ? "Resume chat capture and OCR tests" : "Pause chat capture and OCR tests";
     public bool IsPaused => _state.IsPaused && _restriction is null;
-    public bool CanPause => _state.HasAcceptedConsent && _restriction is null;
+    public bool CanPause => !IsLiveTestBlocked && _state.HasAcceptedConsent && _restriction is null;
     public void RefreshCalibrationStatus()
     {
         _state = _settings.Load();
@@ -182,6 +238,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Changed(nameof(PauseButtonHint));
         Changed(nameof(IsPaused));
         Changed(nameof(CanPause));
+        Changed(nameof(CanStartLiveTest));
         Changed(nameof(CanChangeCaptureConsent));
     }
     public Visibility ConsentVisibility => !_state.HasAcceptedConsent && (_requestConsent || !_state.CaptureConsentWithdrawn)
@@ -372,7 +429,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateGameSession(running);
         _dispatcher.BeginInvoke(() =>
         {
-            Changed(nameof(GameStatus)); Changed(nameof(SessionDetails)); RefreshRecordingStatus();
+            Changed(nameof(GameStatus)); Changed(nameof(SessionDetails)); Changed(nameof(CanStartLiveTest)); RefreshRecordingStatus();
         });
     }
 

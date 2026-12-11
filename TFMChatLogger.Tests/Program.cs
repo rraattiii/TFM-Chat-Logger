@@ -39,10 +39,13 @@ public static partial class Program
                 Console.WriteLine($"PASS: {_passed} compact viewport fixture assertions");
                 return 0;
             }
-            if (args.Length == 3 && (args[0] is "--offline-window-suite" or "--offline-window-suite-review" or "--private-beta-window-suite"))
+            if (args.Length == 3 && (args[0] is "--offline-window-suite" or "--offline-window-suite-review" or
+                "--private-beta-window-suite" or "--controlled-live-test-window-suite"))
             {
                 await RunOfflineWindowSuiteAsync(Path.GetFullPath(args[1]), Path.GetFullPath(args[2]),
-                    reviewUi: args[0] == "--offline-window-suite-review", privateBeta: args[0] == "--private-beta-window-suite");
+                    reviewUi: args[0] == "--offline-window-suite-review",
+                    privateBeta: args[0] is "--private-beta-window-suite" or "--controlled-live-test-window-suite",
+                    controlledLiveTest: args[0] == "--controlled-live-test-window-suite");
                 return 0;
             }
             if (args is ["--gameplay-fixtures", var folder, var output])
@@ -107,6 +110,7 @@ public static partial class Program
             await SenderCorrectionsAsync();
             await HistoricalScrollAsync();
             await LiveViewportRecoveryAsync();
+            ControlledLiveTestAuthorization();
             Console.WriteLine($"PASS: {_passed} assertions ({previous} existing, {hardening} foundation hardening, {consentRecovery} consent recovery, {room} room format, {_passed - beforeBeta} private beta)");
             return 0;
         }

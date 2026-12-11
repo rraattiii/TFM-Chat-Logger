@@ -133,6 +133,9 @@ public partial class App : System.Windows.Application
         var startup = new WindowsStartupManager();
         _mainViewModel = new MainViewModel(settings, _monitor, _sessionService, startup, _recognition, _journal, journalStore, browser,
             _database.Path, engine.Status, capture, canChangeStartup: !smoke && !isolatedProfile);
+#if GAMEPLAY_VERIFICATION_BUILD
+        _mainViewModel.ConfigureLiveTest(gameplay.Approval);
+#endif
         if (!smoke && !isolatedProfile)
         {
             try { startup.SetEnabled(settings.Load().StartWithWindows); }
@@ -166,14 +169,17 @@ public partial class App : System.Windows.Application
             });
         var disarmedBaseline = isolatedGameplay && e.Args is ["--disarmed-baseline"];
 #if GAMEPLAY_VERIFICATION_BUILD
-        window.Title = gameplay.Armed ? "TFM Chat Logger · Controlled Gameplay" : "TFM Chat Logger · Gameplay Capture Disarmed";
         _gameplayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         var baselineClock = System.Diagnostics.Stopwatch.StartNew();
         gameplay.Sample();
         _gameplayTimer.Tick += (_, _) =>
         {
             gameplay.Sample();
-            if (gameplay.Armed && !gameplay.CaptureAllowed) window.RequestExit();
+            if (gameplay.Armed && !gameplay.CaptureAllowed)
+            {
+                _mainViewModel.RefreshLiveTest();
+                window.RequestExit();
+            }
             if (disarmedBaseline && baselineClock.Elapsed >= TimeSpan.FromSeconds(35)) window.RequestExit();
         };
         _gameplayTimer.Start();

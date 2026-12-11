@@ -15,7 +15,6 @@ internal sealed class GameplayVerificationSession : IDisposable
     internal const string PermitFileName = "controlled-capture.approved";
     private readonly StreamWriter _trace;
     private readonly object _sync = new();
-    private readonly DateTimeOffset? _expires;
     private readonly Process _self = Process.GetCurrentProcess();
     private bool _disposed;
 
@@ -29,13 +28,15 @@ internal sealed class GameplayVerificationSession : IDisposable
         DatabasePath = Path.Combine(run, "controlled-journal.db");
         _trace = new StreamWriter(new FileStream(Path.Combine(run, "measurements.jsonl"), FileMode.CreateNew,
             FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-        _expires = expires;
+        Approval = new(EnsureOtherLoggerIsClosed, expires,
+            approvedUntil => Write("armed", new { mode = "in-app", expires = approvedUntil }));
         Write("begin", new { mode = Armed ? "approved" : "disarmed", pid = _self.Id, expires });
     }
 
     internal string DatabasePath { get; }
-    internal bool Armed => _expires.HasValue;
-    internal bool CaptureAllowed => _expires is { } expires && DateTimeOffset.UtcNow < expires;
+    internal ControlledGameplayApproval Approval { get; }
+    internal bool Armed => Approval.Armed;
+    internal bool CaptureAllowed => Approval.CaptureAllowed;
 
     internal static GameplayVerificationSession Open(string[] args)
     {

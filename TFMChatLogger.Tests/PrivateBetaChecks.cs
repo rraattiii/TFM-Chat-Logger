@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Controls = System.Windows.Controls;
 using Forms = System.Windows.Forms;
+using Wpf = System.Windows;
 using TFMChatLogger.App;
 using TFMChatLogger.Core;
 using TFMChatLogger.Infrastructure;
@@ -44,7 +46,7 @@ public static partial class Program
         await recorder.StopAsync();
     }
 
-    private static async Task ExercisePrivateBetaWindowAsync(string ocrFolder, string output)
+    private static async Task ExercisePrivateBetaWindowAsync(string ocrFolder, string output, bool controlledLiveTest)
     {
         using var db = new SqliteDatabase(Path.Combine(output, "beta-fixture.db"));
         var settings = new SqliteSettingsStore(db);
@@ -71,7 +73,8 @@ public static partial class Program
         var times = new ConcurrentQueue<double>();
         var contents = new ConcurrentQueue<string>();
         var checks = new List<OfflineCheck>();
-        var capture = new GameChatCapture(null, (stage, client, crop) =>
+        var approval = controlledLiveTest ? new ControlledGameplayApproval(() => { }) : null;
+        var capture = new GameChatCapture(approval is null ? null : () => approval.CaptureAllowed, (stage, client, crop) =>
         {
             if (stage == "client-in-memory")
             {
@@ -95,6 +98,13 @@ public static partial class Program
         var browser = new ConversationBrowserViewModel(store);
         var vm = new MainViewModel(settings, monitor, sessions, new FakeStartup(), recognition, recorder, store, browser,
             db.Path, engine.Status, capture, canChangeStartup: false);
+        MainWindow? shell = null;
+        if (approval is not null)
+        {
+            vm.ConfigureLiveTest(approval);
+            var ocr = new OcrTestViewModel(settings, monitor, sessions, capture, engine, recognition, recorder);
+            shell = new MainWindow(vm, ocr, new JournalViewModel(store, loadImmediately: false), recorder);
+        }
         Console.WriteLine("BETA_FIXTURE_READY: only the two fictional test windows are eligible for interaction.");
         await WaitForOfflineAsync(() => GetBetaForegroundWindow() != admittedWindow, TimeSpan.FromSeconds(10));
         Require("Fictional window fully covered", fixture.WindowState == Forms.FormWindowState.Normal &&
@@ -109,6 +119,23 @@ public static partial class Program
             Require("Foreground-only default suspends covered capture", !settings.Load().RecordInBackground && frames == 0);
 
             vm.RecordInBackground = true;
+            if (approval is not null && shell is not null)
+            {
+                await Task.Delay(1300);
+                Require("Disarmed test blocks native capture despite ordinary recording settings",
+                    !approval.CaptureAllowed && frames == 0 && times.IsEmpty && !recorder.IsRecording);
+                var start = (Controls.Button)shell.FindName("StartLiveTest");
+                var pause = (Controls.Button)shell.FindName("RecordingPause");
+                Require("Disarmed journal and tray explain how to start without offering Pause",
+                    vm.RecordingStatus.Contains("Start live test") && shell.Title.Contains("Disarmed") &&
+                    shell.TrayStatusText.Contains("Capture disarmed") && start.Visibility == Wpf.Visibility.Visible &&
+                    start.IsEnabled && pause.Visibility == Wpf.Visibility.Collapsed);
+                // Invoke the same action that the window uses after affirmative confirmation.
+                vm.AuthorizeLiveTest();
+                Require("Authorized UI switches to the controlled test and restores Pause",
+                    approval.CaptureAllowed && shell.Title.Contains("Controlled Gameplay") &&
+                    start.Visibility == Wpf.Visibility.Collapsed && pause.Visibility == Wpf.Visibility.Visible);
+            }
             await WaitForOfflineAsync(() => recorder.Diagnostics.SuccessfulOcrCount >= 1 && recorder.State == JournalRunState.Recording, TimeSpan.FromSeconds(9));
             Require("Existing viewport is baselined before saving", store.GetAll().Count == 0);
             Paint("Anchor first", "Anchor second", "ALPHA hello");
@@ -239,7 +266,8 @@ public static partial class Program
             checks.Add(new(name, pass, recorder.LastError ?? ""));
             if (!pass) throw new InvalidOperationException(
                 $"{name}: {recorder.LastError}; state={recorder.State}; native={frames}; crops={crops}; " +
-                $"focusedFixture={GetBetaForegroundWindow() == admittedWindow}; focusedCover={GetBetaForegroundWindow() == coverWindow}");
+                $"focusedFixture={GetBetaForegroundWindow() == admittedWindow}; focusedCover={GetBetaForegroundWindow() == coverWindow}; " +
+                $"liveApproval={approval?.CaptureAllowed}; gameAvailable={capture.IsJournalGameAvailable}; fixtureVisible={fixture.Visible}");
             Console.WriteLine("PASS " + name);
         }
     }

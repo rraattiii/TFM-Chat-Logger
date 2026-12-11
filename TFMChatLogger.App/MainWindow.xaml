@@ -40,13 +40,14 @@
 
     <Grid Background="{DynamicResource BackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="52"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" IsEnabled="{Binding CanUseMainInterface}">
-            <DockPanel Margin="16,0" LastChildFill="False">
+          <StackPanel>
+            <DockPanel Margin="16,0" MinHeight="51" LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="27" Height="27" CornerRadius="6" Background="{DynamicResource AccentBrush}" Margin="0,0,10,0">
                         <Path Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -71,10 +72,16 @@
                     </Ellipse>
                     <TextBlock x:Name="CaptureLabel" Text="{Binding CompactRecordingStatus, Mode=OneWay}" Style="{StaticResource Secondary}"
                                ToolTip="{Binding RecordingStatus, Mode=OneWay}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <Button Content="{Binding PauseButtonLabel, Mode=OneWay}" Command="{Binding TogglePauseCommand}"
-                            ToolTip="{Binding PauseButtonHint}" IsEnabled="{Binding CanPause}" MinWidth="72"/>
+                    <Button x:Name="RecordingPause" Content="{Binding PauseButtonLabel, Mode=OneWay}" Command="{Binding TogglePauseCommand}"
+                            ToolTip="{Binding PauseButtonHint}" IsEnabled="{Binding CanPause}"
+                            Visibility="{Binding PauseActionVisibility}" MinWidth="72"/>
+                    <Button x:Name="StartLiveTest" Content="Start live test" Click="StartLiveTestClick" IsEnabled="{Binding CanStartLiveTest}"
+                            Visibility="{Binding StartLiveTestVisibility}"/>
                 </StackPanel>
             </DockPanel>
+            <TextBlock Text="{Binding RecordingStatus, Mode=OneWay}" TextWrapping="Wrap"
+                       Visibility="{Binding StartLiveTestVisibility}" Margin="16,0,16,8"/>
+          </StackPanel>
         </Border>
 
         <TabControl x:Name="Navigation" Grid.Row="1" Style="{StaticResource ShellPages}" IsEnabled="{Binding CanUseMainInterface}" KeyboardNavigation.TabNavigation="Local">

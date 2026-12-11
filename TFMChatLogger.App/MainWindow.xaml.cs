@@ -75,8 +75,20 @@ public partial class MainWindow:Window
             WindowState=WindowState.Minimized;
             ShowInTaskbar=false;
         };
+        UpdateLiveTestTitle(vm);
         UpdateTrayStatus();
     }
+    private void StartLiveTestClick(object sender, RoutedEventArgs e)
+    {
+        var vm = (MainViewModel)DataContext;
+        if (!vm.CanStartLiveTest) return;
+        if (System.Windows.MessageBox.Show(this,
+                "Start only when your account is in a private test room with fictional chat. " +
+                "This allows chat capture and saving to a separate local journal for up to 12 minutes.",
+                "Start live test?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            vm.AuthorizeLiveTest();
+    }
+
     private async void OpenOcrTest(object sender,RoutedEventArgs e)
     {
         if (_ocrWindow is not null) { _ocrWindow.Activate(); return; }
@@ -389,8 +401,13 @@ public partial class MainWindow:Window
     {
         if (sender is not MainViewModel vm) return;
         if (e.PropertyName == nameof(MainViewModel.IsPaused) && vm.IsPaused) _ocr.CancelPendingCapture();
+        if (e.PropertyName == nameof(MainViewModel.LiveTestWindowTitle)) UpdateLiveTestTitle(vm);
         if (e.PropertyName is nameof(MainViewModel.RecordingStatus) or nameof(MainViewModel.PauseButtonLabel)
-            or nameof(MainViewModel.HasAcceptedConsent)) UpdateTrayStatus();
+            or nameof(MainViewModel.HasAcceptedConsent) or nameof(MainViewModel.PauseActionVisibility)) UpdateTrayStatus();
+    }
+    private void UpdateLiveTestTitle(MainViewModel vm)
+    {
+        if (vm.LiveTestWindowTitle is { Length: > 0 } title) Title = title;
     }
     private void UpdateTrayStatus()
     {
@@ -403,6 +420,7 @@ public partial class MainWindow:Window
         _trayStatus.Text = label;
         _trayPause.Text = vm.PauseButtonLabel;
         _trayPause.Enabled = vm.CanPause;
+        _trayPause.Visible = vm.PauseActionVisibility == Visibility.Visible;
         var icon = vm.IsCaptureActive ? _activeIcon : vm.IsPaused ? _pausedIcon : _appIcon;
         if (_tray.Icon != icon) _tray.Icon = icon;
     }
