@@ -130,7 +130,8 @@ internal sealed class GameplayVerificationSession : IDisposable
         var d = journal.Diagnostics;
         Write("journal", new
         {
-            state = journal.State.ToString(), d.CaptureCount, d.SuccessfulOcrCount, d.ParsedMessageCount,
+            state = journal.State.ToString(), resumePending = journal.IsResumingLatestChat, historyHeld = journal.NeedsLatestChat,
+            d.CaptureCount, d.SuccessfulOcrCount, d.ParsedMessageCount,
             d.RejectedMessageCount, d.DuplicateCount, d.SavedMessageCount,
             hasError = d.LastRecordingError is not null
         });

@@ -87,6 +87,8 @@ public static partial class Program
             {
                 await HistoricalScrollAsync();
                 await LiveViewportRecoveryAsync();
+                await HistoryResumeAsync();
+                await ResumeFrameInvalidationAsync();
                 Console.WriteLine($"PASS: {_passed} history and live viewport assertions");
                 return 0;
             }
@@ -110,6 +112,8 @@ public static partial class Program
             await SenderCorrectionsAsync();
             await HistoricalScrollAsync();
             await LiveViewportRecoveryAsync();
+            await HistoryResumeAsync();
+            await ResumeFrameInvalidationAsync();
             ControlledLiveTestAuthorization();
             Console.WriteLine($"PASS: {_passed} assertions ({previous} existing, {hardening} foundation hardening, {consentRecovery} consent recovery, {room} room format, {_passed - beforeBeta} private beta)");
             return 0;
@@ -345,6 +349,8 @@ public static partial class Program
     {
         private TaskCompletionSource _done=new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool IsRecording { get; private set; }
+        public int Invalidations { get; private set; }
+        public void InvalidateFrame() => Invalidations++;
         public event EventHandler<RecognitionDiagnostic>? DiagnosticUpdated;
         public Task StartAsync(long id,CancellationToken ct=default){if(IsRecording)throw new InvalidOperationException("busy");_done=new(TaskCreationOptions.RunContinuationsAsynchronously);IsRecording=true;return _done.Task;}
         public Task StopAsync(CancellationToken ct=default){IsRecording=false;_done.TrySetResult();return Task.CompletedTask;}

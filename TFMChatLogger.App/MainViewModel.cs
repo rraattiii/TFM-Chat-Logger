@@ -62,7 +62,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Changed(nameof(LastRecordingErrorText));
             Changed(nameof(LastRejectionReasonText));
             Changed(nameof(LastCaptureStatus));
-            Changed(nameof(LatestChatActionVisibility));
+            NotifyLatestChatAction();
             JournalError = _journal.LastError is { } error && !error.StartsWith("Recognition suspended:",StringComparison.OrdinalIgnoreCase) ? error : "";
             var saved=_journal.Diagnostics.SavedMessageCount;
             if(saved<_displayedSavedCount) _displayedSavedCount=0;
@@ -125,7 +125,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Changed(nameof(PauseActionVisibility));
         Changed(nameof(LiveTestWindowTitle));
         Changed(nameof(LastCaptureStatus));
-        Changed(nameof(LatestChatActionVisibility));
+        NotifyLatestChatAction();
     }
 
     private readonly record struct RecordingDisplay(string Label, string Detail, bool Active = false);
@@ -148,6 +148,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             : new("OCR test running", "OCR test active", Active: true);
         if (!_state.JournalConsent || !_state.RecordingEnabled)
             return new("Recording off", "Enable chat recording in Settings to save visible chat.");
+        if (_journal.IsResumingLatestChat) return new("Resuming...", LatestChatInstruction);
         if (_journal.State is JournalRunState.Starting) return new("Starting", "Preparing the local journal.");
         if (_journal.State is JournalRunState.Stopping) return new("Stopping", "Finishing the current recording run.");
         if (_journal.State is JournalRunState.OcrFailure) return new("OCR failure", _journal.LastError ?? "Local OCR failed.");
@@ -190,9 +191,31 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ChatCaptureOutcome.RegionUnverified => "Game frame returned. The chat area could not be verified.",
         _ => "Waiting for a capture attempt"
     };
-    public Visibility LatestChatActionVisibility => !IsLiveTestBlocked && _journal.NeedsLatestChat
-        ? Visibility.Visible : Visibility.Collapsed;
-    public ICommand ConfirmLatestChatCommand => new RelayCommand(_ => _journal.ConfirmLatestChat());
+    public Visibility LatestChatActionVisibility => !IsLiveTestBlocked && _restriction is null &&
+        _state is { HasAcceptedConsent: true, JournalConsent: true, RecordingEnabled: true, IsPaused: false } &&
+        (_journal.NeedsLatestChat || _journal.IsResumingLatestChat) ? Visibility.Visible : Visibility.Collapsed;
+    public bool CanConfirmLatestChat => LatestChatActionVisibility == Visibility.Visible && !_journal.IsResumingLatestChat;
+    public string LatestChatActionLabel => _journal.IsResumingLatestChat ? "Resuming..." : "Resume from latest chat";
+    public string LatestChatInstruction => !_journal.IsResumingLatestChat
+        ? "Return to the newest messages in Transformice before resuming."
+        : _state.RecordInBackground
+            ? "Resuming... Keep Transformice restored with its newest messages visible."
+            : "Resuming... Switch back to Transformice and keep its newest messages visible.";
+    public ICommand ConfirmLatestChatCommand => new RelayCommand(_ =>
+    {
+        if (!CanConfirmLatestChat) return;
+        _journal.ConfirmLatestChat();
+        RefreshRecordingStatus();
+        NotifyLatestChatAction();
+    });
+
+    private void NotifyLatestChatAction()
+    {
+        Changed(nameof(LatestChatActionVisibility));
+        Changed(nameof(CanConfirmLatestChat));
+        Changed(nameof(LatestChatActionLabel));
+        Changed(nameof(LatestChatInstruction));
+    }
     public string CalibrationSummary => _capture is IAutomaticChatRegionCapture
         ? "Automatic. Locates the visible message area as the game layout changes."
         : _settings.Load().Region is { IsValid: true } region
@@ -240,6 +263,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Changed(nameof(CanPause));
         Changed(nameof(CanStartLiveTest));
         Changed(nameof(CanChangeCaptureConsent));
+        NotifyLatestChatAction();
     }
     public Visibility ConsentVisibility => !_state.HasAcceptedConsent && (_requestConsent || !_state.CaptureConsentWithdrawn)
         ? Visibility.Visible : Visibility.Collapsed;

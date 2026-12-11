@@ -17,6 +17,7 @@ public interface IJournalRecorder
     bool IsRecording { get; }
     bool IsSuspended { get; }
     bool NeedsLatestChat => false;
+    bool IsResumingLatestChat => false;
     string? LastError { get; }
     JournalRunState State => IsRecording ? JournalRunState.Recording : JournalRunState.Stopped;
     JournalRecordingDiagnostics Diagnostics { get; }
@@ -40,8 +41,7 @@ public sealed class JournalRecorder : IJournalRecorder
     private Run? _run;
     private int _phase;
     private int _ignoreNextSnapshot;
-    private long _viewportSession;
-    private ChatViewport? _viewport;
+    private volatile ChatViewport? _viewport;
     private JournalRecordingDiagnostics _diagnostics = new();
 
     private sealed class Run(long sessionId)
@@ -53,7 +53,6 @@ public sealed class JournalRecorder : IJournalRecorder
         internal bool HasBaseline;
         internal bool RequireBaseline;
         internal ChatViewport? Viewport;
-        internal long ConfirmedAt;
         internal EventHandler<RecognitionDiagnostic>? Handler;
     }
 
@@ -71,7 +70,10 @@ public sealed class JournalRecorder : IJournalRecorder
     }
 
     public bool IsRecording => Volatile.Read(ref _run) is { Accepting: true };
-    public bool NeedsLatestChat => Volatile.Read(ref _run) is { Accepting: true, Viewport.Suspended: true };
+    private ChatViewport? CurrentViewport => _viewport is { } viewport && _sessions.CurrentSession?.Id == viewport.SessionId
+        ? viewport : null;
+    public bool NeedsLatestChat => CurrentViewport?.Suspended == true;
+    public bool IsResumingLatestChat => CurrentViewport?.ResumeAt > 0;
     public JournalRunState State => (JournalRunState)Volatile.Read(ref _phase);
     public bool IsSuspended => IsRecording && (State is JournalRunState.ChatUnavailable or JournalRunState.WaitingForGame or JournalRunState.HistorySuspended ||
         !_capture.IsJournalGameAvailable || !CanRecord(_settings.Load()));
@@ -122,11 +124,7 @@ public sealed class JournalRecorder : IJournalRecorder
             var run = startingRun = new Run(session.Id);
             if (_capture is IAutomaticChatRegionCapture { HasViewportEvidence: true })
             {
-                if (_viewportSession != session.Id || _viewport is null)
-                {
-                    _viewport = new ChatViewport();
-                    _viewportSession = session.Id;
-                }
+                if (_viewport?.SessionId != session.Id) _viewport = new ChatViewport(session.Id);
                 run.Viewport = _viewport;
             }
             run.RequireBaseline = requireBaseline || Volatile.Read(ref _ignoreNextSnapshot) != 0;
@@ -159,7 +157,11 @@ public sealed class JournalRecorder : IJournalRecorder
         finally { _lifecycle.Release(); }
     }
 
-    public Task StopAsync() => StopOwnedAsync(null, JournalRunState.Stopped, stopRecognition: true);
+    public Task StopAsync()
+    {
+        _viewport?.CancelResume();
+        return StopOwnedAsync(null, JournalRunState.Stopped, stopRecognition: true);
+    }
 
     private async Task StopOwnedAsync(Run? expected, JournalRunState endState, bool stopRecognition)
     {
@@ -208,7 +210,11 @@ public sealed class JournalRecorder : IJournalRecorder
 
     private void OnGameRunningChanged(object? sender, bool running)
     {
-        if (!running) Interlocked.Exchange(ref _ignoreNextSnapshot, 0);
+        if (!running)
+        {
+            Interlocked.Exchange(ref _ignoreNextSnapshot, 0);
+            _viewport?.CancelResume();
+        }
         if (!running && Volatile.Read(ref _run) is { } run)
         {
             run.Accepting = false;
@@ -224,6 +230,7 @@ public sealed class JournalRecorder : IJournalRecorder
             try { RecordSnapshot(run, diagnostic); }
             catch (Exception ex)
             {
+                run.Viewport?.CancelResume();
                 run.Accepting = false;
                 RecordError("Journal storage stopped: " + ex.Message);
                 SetState(JournalRunState.StorageFailure);
@@ -253,6 +260,7 @@ public sealed class JournalRecorder : IJournalRecorder
         var gameAvailable = _capture.IsJournalGameAvailable;
         if (!CanRecord(settings) || !gameAvailable || !diagnostic.CaptureAvailable)
         {
+            if (!CanRecord(settings)) run.Viewport?.CancelResume();
             LastError = diagnostic.Error;
             if (!gameAvailable && diagnostic.RecognitionPerformed && diagnostic.Error is null)
                 RestartAfterInterruptedWrite(run);
@@ -266,8 +274,11 @@ public sealed class JournalRecorder : IJournalRecorder
             SetState(JournalRunState.OcrFailure);
             return;
         }
+        var resumeAt = run.Viewport?.ResumeAt ?? 0;
+        if (resumeAt != 0 && (!diagnostic.RecognitionPerformed || diagnostic.CaptureStartTick < resumeAt)) return;
         if (string.IsNullOrWhiteSpace(diagnostic.Text))
         {
+            if (resumeAt != 0 && run.Viewport!.RetryResume(resumeAt)) _recognition.InvalidateFrame();
             SetState(run.Viewport?.Suspended == true ? JournalRunState.HistorySuspended : JournalRunState.Recording);
             return;
         }
@@ -289,6 +300,10 @@ public sealed class JournalRecorder : IJournalRecorder
             // the OCR engine misses every overlapping player line.
             observed = parsed.Messages.Where(message => message.Status == ParsingStatus.Parsed ||
                 message.Status == ParsingStatus.SystemNotification && message.Position is not null).ToArray();
+            // TSV can emit separate blocks out of visual order.
+            if (observed.Any(message => message.Position is not null))
+                observed = observed.Where(message => message.Position is not null).ToArray();
+            Array.Sort(observed, (left, right) => Nullable.Compare(left.Position?.Top, right.Position?.Top));
             var chatText = diagnostic.RoomRows?.ChatTextPositions;
             if (chatText is not null)
             {
@@ -304,11 +319,15 @@ public sealed class JournalRecorder : IJournalRecorder
             }
             else
                 bottom = observed.LastOrDefault()?.Position;
-            var confirmedAt = Volatile.Read(ref run.ConfirmedAt);
-            var confirmed = confirmedAt != 0 && diagnostic.CaptureStartTick >= confirmedAt;
+            resumeAt = viewport.ResumeAt;
+            if (resumeAt != 0 && (!diagnostic.RecognitionPerformed || diagnostic.CaptureStartTick < resumeAt)) return;
+            var confirmed = resumeAt != 0;
             fresh = viewport.Observe(observed, bottom, confirmed, out var overlap);
-            if (confirmed && observed.Length > 0 && !viewport.Suspended)
-                Interlocked.CompareExchange(ref run.ConfirmedAt, 0, confirmedAt);
+            if (confirmed)
+            {
+                if (observed.Length > 0 && !viewport.Suspended) viewport.FinishResume(resumeAt);
+                else if (viewport.RetryResume(resumeAt)) _recognition.InvalidateFrame();
+            }
             if (baselineOnly && fresh.Count > 0)
             {
                 viewport.SetBaseline(observed, bottom);
@@ -333,7 +352,7 @@ public sealed class JournalRecorder : IJournalRecorder
             for (var index = 0; index < fresh.Count; index++)
             {
                 // A transaction already underway can finish. StopAsync drains this callback before acknowledging the stop.
-                if (!run.Accepting || _sessions.CurrentSession?.Id != run.SessionId) break;
+                if (!run.Accepting || _sessions.CurrentSession?.Id != run.SessionId || run.Viewport?.ResumeAt > 0) break;
                 if (!_capture.IsJournalGameAvailable)
                 {
                     RestartAfterInterruptedWrite(run);
@@ -389,10 +408,9 @@ public sealed class JournalRecorder : IJournalRecorder
 
     public void ConfirmLatestChat()
     {
-        if (Volatile.Read(ref _run) is not { Accepting: true, Viewport.Suspended: true } run ||
-            !CanRecord(_settings.Load())) return;
-        Interlocked.Exchange(ref run.ConfirmedAt, Stopwatch.GetTimestamp());
+        if (!CanRecord(_settings.Load()) || CurrentViewport?.RequestResume() != true) return;
         _recognition.InvalidateFrame();
+        StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RestartAfterInterruptedWrite(Run run)

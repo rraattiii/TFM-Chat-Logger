@@ -1,7 +1,7 @@
 namespace TFMChatLogger.Core;
 
 /// <summary>Admits only a position-supported append to the last live viewport.</summary>
-internal sealed class ChatViewport
+internal sealed class ChatViewport(long sessionId)
 {
     private const int MaximumRows = 80;
     private const int PositionTolerance = 2;
@@ -9,7 +9,15 @@ internal sealed class ChatViewport
     private ChatRowPosition? _liveBottom;
     private enum Hold { None, Uncertain, ReverseScroll }
     private volatile Hold _hold;
+    private long _resumeAt;
+    private long _retriedResume;
+    internal long SessionId { get; } = sessionId;
     internal bool Suspended => _hold != Hold.None;
+    internal long ResumeAt => Interlocked.Read(ref _resumeAt);
+    internal bool RequestResume() => Suspended && Interlocked.CompareExchange(ref _resumeAt, System.Diagnostics.Stopwatch.GetTimestamp(), 0) == 0;
+    internal void CancelResume() => Interlocked.Exchange(ref _resumeAt, 0);
+    internal bool RetryResume(long request) => Interlocked.Exchange(ref _retriedResume, request) != request;
+    internal void FinishResume(long request) => Interlocked.CompareExchange(ref _resumeAt, 0, request);
     internal string? RejectionReason => _hold switch
     {
         Hold.ReverseScroll => "Earlier chat moved down in the viewport. Return to the newest messages.",

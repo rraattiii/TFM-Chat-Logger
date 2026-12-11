@@ -83,8 +83,9 @@
         <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                 Margin="11,0,11,5" Padding="8,4" Visibility="{Binding LatestChatActionVisibility, Mode=OneWay}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Resume from latest chat" Command="{Binding ConfirmLatestChatCommand}" Margin="8,0,0,0"/>
-                <TextBlock Text="Return to the newest messages in Transformice before resuming." TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="{Binding LatestChatActionLabel}" Command="{Binding ConfirmLatestChatCommand}"
+                        IsEnabled="{Binding CanConfirmLatestChat}" ToolTip="{Binding LatestChatInstruction}" Margin="8,0,0,0"/>
+                <TextBlock Text="{Binding LatestChatInstruction}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
 
@@ -449,7 +450,9 @@
                                     <StackPanel Visibility="{Binding LatestChatActionVisibility, Mode=OneWay}">
                                         <TextBlock Text="Go to the newest messages in Transformice, then resume here. Recording starts with subsequent messages."
                                                    Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                                        <Button Content="Resume from latest chat" Command="{Binding ConfirmLatestChatCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                                        <Button Content="{Binding LatestChatActionLabel}" Command="{Binding ConfirmLatestChatCommand}"
+                                                IsEnabled="{Binding CanConfirmLatestChat}" ToolTip="{Binding LatestChatInstruction}"
+                                                HorizontalAlignment="Left" Margin="0,0,0,10"/>
                                     </StackPanel>
                                     <TextBlock Text="Last rejection reason" FontWeight="SemiBold" FontSize="12"/>
                                     <TextBlock Text="{Binding LastRejectionReasonText, Mode=OneWay}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,10"/>

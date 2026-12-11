@@ -102,7 +102,8 @@ public sealed class ChatRecognitionService : IChatRecognitionService
                     captured = true;
                     var frameHash = SHA256.HashData(png);
                     var manualRegion = automaticCapture is null ? state.Region : null;
-                    if (previousRegion == manualRegion && previousFrameHash is not null && frameHash.AsSpan().SequenceEqual(previousFrameHash))
+                    if (previousRegion == manualRegion && previousFrameHash is not null &&
+                        frameHash.AsSpan().SequenceEqual(previousFrameHash) && revision == Volatile.Read(ref _frameRevision))
                     {
                         DiagnosticUpdated?.Invoke(this, new("", timer.Elapsed, null, null, DateTimeOffset.UtcNow,
                             CapturePerformed: true, CaptureOutcome: frame is null ? null : ChatCaptureOutcome.Unchanged));

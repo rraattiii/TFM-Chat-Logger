@@ -19,3 +19,5 @@ dotnet run --project TFMChatLogger.Tests -c Release --no-build
 Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
 
 The isolated gameplay build authorizes a test through **Start live test** in the window. [Controlled live test instructions](CONTROLLED_LIVE_TEST.md)
+
+If recording pauses while you browse chat history, return to the newest messages and choose **Resume from latest chat**. [Resume behavior and verification](HISTORY_RESUME.md)
