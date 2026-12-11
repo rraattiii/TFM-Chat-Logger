@@ -94,3 +94,11 @@ dotnet $tests --verify-review $candidateExe
 ```
 
 Setup and the application are unsigned. Final live gameplay, physical Windows restart, sleep and wake, multi-monitor behavior, and longer endurance remain open. See the [private candidate instructions](PRIVATE_RELEASE_CANDIDATE.md) for the package, profile behavior and recorded lifecycle events.
+
+## RC 2 settings verification
+
+The RC 1 installer opened the same per-user SQLite profile as earlier installed builds. An already-approved profile with a missing background setting loads that setting as off. A stored off choice also stays off, and first-run defaults apply only when capture consent is granted for the first time. The installed profile currently reports background recording on. The earlier unchecked state could not be reconstructed from the available lifecycle data.
+
+The RC 2 Release harness passed 408 assertions for the wooden build and 408 for the standard layout with `-p:PatreonLinkEnabled=false`. The five published package probes, 50 transition cases and nine native geometry scenarios also passed. Popup coverage checks the retained brown palette and work-area bounds on reopen. The restart tests check that Pause, a user-enabled Windows startup setting, disabled recording choices and withdrawn consent persist. The obsolete appearance settings stay in SQLite for compatibility and the app no longer reads them for presentation.
+
+All 16 installer checks passed. The fresh-install check uses the same RC 2 executable installed by Inno Setup under the isolated setup identity. The installed application opens the actual first-run window with a new, unseeded SQLite journal, exercises the consent checkbox and Continue command, then verifies the bound Settings controls and their saved values. All three Chat recording controls turn on after approval, while Windows startup and private-message saving stay off. Capture is blocked in this smoke test. The test proves the installed defaults and leaves live background capture for gameplay verification.

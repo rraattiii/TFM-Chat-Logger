@@ -95,9 +95,16 @@ try {
         (sqlite3.exe -batch $dbPath 'PRAGMA integrity_check;') -eq 'ok') 'Uninstall preserves all fictional journal and settings bytes and SQLite integrity.'
 
     Invoke-Setup (Join-Path $latestSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'fresh-candidate-install.log') + '"'))
-    $firstRun = & $installedExe --background-smoke-test --verify-first-run-settings
-    $firstRun | Set-Content -LiteralPath (Join-Path $evidence 'fresh-candidate-settings.txt')
-    Check ($LASTEXITCODE -eq 0 -and $firstRun -contains 'PASS first-run settings in the installed app with a fresh journal.') 'Fresh installation uses explicit approval and displays the three recording defaults.'
+    $stdout = Join-Path $evidence 'fresh-candidate-settings.txt'
+    $stderr = Join-Path $evidence 'fresh-candidate-settings-errors.txt'
+    $probe = Start-Process -FilePath $installedExe -ArgumentList @('--background-smoke-test','--verify-first-run-settings') -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    if (!$probe.WaitForExit(30000)) {
+        $probe.Kill($true)
+        throw 'First-run settings check timed out.'
+    }
+    $firstRun = Get-Content -LiteralPath $stdout
+    if ($probe.ExitCode -ne 0) { Get-Content -LiteralPath $stderr | Write-Output }
+    Check ($probe.ExitCode -eq 0 -and $firstRun -contains 'PASS first-run settings in the installed app with a fresh journal.') 'Fresh installation uses explicit approval and displays the three recording defaults.'
     Check (!(Get-ItemProperty -LiteralPath $runKey -Name $startupName -ErrorAction SilentlyContinue)) 'Fresh installation leaves Windows startup unregistered.'
     $logLine = $firstRun | Where-Object { $_ -like 'Lifecycle log: *' } | Select-Object -First 1
     if ($logLine) { Move-Item -LiteralPath $logLine.Substring(15) -Destination (Join-Path $evidence 'fresh-candidate-lifecycle.jsonl') }
