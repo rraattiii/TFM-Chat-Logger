@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Iscc,
     [Parameter(Mandatory)][string]$ArchiveCache,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [string]$Dotnet = 'dotnet'
+    [string]$Dotnet = 'dotnet',
+    [ValidatePattern('^\d+\.\d+\.\d+(-rc\.\d+)?$')][string]$ReleaseVersion = '1.0.0-rc.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,12 +22,18 @@ $notices = Join-Path $stage 'Notices'
 Push-Location $repo
 try {
     & $Dotnet restore TFMChatLogger.App -r win-x64 --locked-mode -p:SelfContained=true -p:PublishSingleFile=true -p:WoodenInterface=true "-p:ArtifactsPath=$build"
-    & $Dotnet publish TFMChatLogger.App -c Release -r win-x64 --self-contained --no-restore --output $stage --artifacts-path $build -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:WoodenInterface=true -p:InformationalVersion=1.0.0-rc.2
+    & $Dotnet publish TFMChatLogger.App -c Release -r win-x64 --self-contained --no-restore --output $stage --artifacts-path $build -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:WoodenInterface=true "-p:InformationalVersion=$ReleaseVersion"
     & (Join-Path $PSScriptRoot 'Prepare-OcrPackage.ps1') -Destination (Join-Path $stage 'ocr') -ArchiveCache $archivePath
 
     New-Item -ItemType Directory -Path $notices | Out-Null
-    Copy-Item -LiteralPath 'PRIVATE_RELEASE_CANDIDATE.md' -Destination $stage
+    if ($ReleaseVersion -like '*-rc.*') {
+        Copy-Item -LiteralPath 'PRIVATE_RELEASE_CANDIDATE.md' -Destination $stage
+    } else {
+        Copy-Item -LiteralPath 'INSTALL.md','PRIVACY.md','RELEASE_NOTES.md' -Destination $stage
+    }
     Copy-Item -LiteralPath 'VisualReview/CREDITS_AND_ASSETS.md','eng/THIRD_PARTY_RUNTIME.md','eng/ocr-files.json','eng/ocr-sources.json' -Destination $notices
+    Copy-Item -LiteralPath 'eng/licenses' -Destination (Join-Path $notices 'Supplemental') -Recurse
+    Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $compiler) 'license.txt') -Destination (Join-Path $notices 'Inno-Setup-LICENSE.txt')
 
     $packages = Get-Content -Raw -LiteralPath 'eng/ocr-sources.json' | ConvertFrom-Json -AsHashtable
     foreach ($package in $packages.GetEnumerator()) {
@@ -34,7 +41,7 @@ try {
         $destination = Join-Path $notices ('OCR/' + $package.Key)
         New-Item -ItemType Directory -Path $destination | Out-Null
         $entries = @(tar.exe -tf $archive | Where-Object { $_ -match '^ucrt64/share/licenses/[\w.+-]+/[\w.+-]+$' })
-        tar.exe -xf $archive -C $destination '.PKGINFO' @entries
+        tar.exe -xf $archive -C $destination '.PKGINFO' '.BUILDINFO' @entries
     }
 
     $nuget = (& $Dotnet nuget locals global-packages --list) -replace '^global-packages: ', ''
@@ -56,7 +63,7 @@ try {
             Where-Object { $_.Name -match '^(LICENSE|THIRD-PARTY-NOTICES)(\.txt)?$|\.nuspec$' } |
             Copy-Item -Destination $destination
     }
-    & $compiler "/DPackageDir=$stage" "/DSetupOutput=$installer" (Join-Path $PSScriptRoot 'TFMChatLogger.iss')
+    & $compiler "/DReleaseVersion=$ReleaseVersion" "/DPackageDir=$stage" "/DSetupOutput=$installer" (Join-Path $PSScriptRoot 'TFMChatLogger.iss')
 }
 finally {
     Pop-Location

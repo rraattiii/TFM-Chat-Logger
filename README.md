@@ -1,8 +1,18 @@
 # TFM Chat Logger
 
-Private source repository for the unofficial Windows Transformice chat journal. Public distribution remains blocked.
+An unofficial Windows x64 journal for visible Transformice chat. TFM Chat Logger uses local Tesseract OCR and SQLite. It offers conversations, search, bookmarks, OCR corrections, exports, and local backups.
 
-The logger uses window-scoped capture, local Tesseract OCR and SQLite. Capture and journal storage both require explicit permission. Review builds and recording fixtures use separate journals.
+![TFM Chat Logger journal showing fictional conversations](docs/screenshots/journal.png)
+
+## Install and use
+
+Open the Windows x64 installer and follow Setup. The app asks for explicit capture approval on first launch. Saving and background recording can run automatically after you approve. Private-message saving and Windows startup are off on new profiles. The tray icon lets you open, pause, resume, or exit the logger.
+
+[Installation and updates](INSTALL.md) · [Privacy](PRIVACY.md) · [Version 1.0.0 release notes](RELEASE_NOTES.md) · [Third-party notices](eng/THIRD_PARTY_RUNTIME.md)
+
+If capture pauses while you browse chat history, return to the newest chat and choose **Resume from latest chat**. OCR is imperfect and capture suspends while the game is minimized. [Resume behavior](HISTORY_RESUME.md)
+
+TFM Chat Logger is free. The optional **Support on Patreon** link opens the external page in your default browser. Build with `-p:PatreonLinkEnabled=false` to hide it.
 
 ## Build and test
 
@@ -14,26 +24,10 @@ dotnet build TFMChatLogger.slnx -c Release --no-restore
 dotnet run --project TFMChatLogger.Tests -c Release --no-build
 ```
 
-`eng/Prepare-OcrPackage.ps1` prepares the pinned local OCR package for a separate build folder. The repository contains source and reviewed artwork. Keep journals, screenshots, OCR output, user settings and release binaries outside Git. [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
+`eng/Prepare-OcrPackage.ps1` prepares the pinned OCR package. `eng/Build-PrivateRc.ps1 -ReleaseVersion 1.0.0` builds the Windows x64 installer privately. Review builds and test fixtures use disposable journals. Keep actual journals, game screenshots, OCR output, user settings, and release binaries outside Git. The documentation screenshots use fictional messages. [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
 
 Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
 
-## Private release candidate
+## Release verification
 
-The Windows x64 installer includes the app and OCR dependencies, offers a desktop shortcut, and preserves the installed journal and settings during updates and uninstall. Use the private installer instructions for setup, testing, shutdown diagnostics and known OCR limits. [Private release candidate](PRIVATE_RELEASE_CANDIDATE.md)
-
-## Private beta
-
-For everyday use, open the Windows x64 private beta in `release/private-beta`. Keep `TFMChatLogger.App.exe` beside its `ocr` folder.
-
-On first run, the consent screen asks permission for visible-chat capture, local journal saving, and recording while Transformice is in the background. After you agree, recording starts automatically whenever the logger is running and verified chat is available. It suspends while Transformice is minimized. Private-message saving still requires a separate opt-in.
-
-The beta reuses its existing local journal and preferences across launches. The installed logger has a separate profile. Pause, disabled recording options, and withdrawn consent persist. Granting capture again after withdrawal leaves automatic and background recording off until you enable them in Settings.
-
-The separate controlled gameplay build in `release/consolidated-private-beta` still uses a disposable journal and a 12-minute test approval. [Controlled gameplay instructions](CONTROLLED_LIVE_TEST.md)
-
-If recording pauses while you browse chat history, return to the newest messages and choose **Resume from latest chat**. [Resume behavior and verification](HISTORY_RESUME.md)
-
-TFM Chat Logger is free. The sidebar's **Support on Patreon** link opens the external page in your default browser. Build with `-p:PatreonLinkEnabled=false` to hide the link.
-
-[Gameplay expiry verification](GAMEPLAY_ENDURANCE.md)
+Version 1.0.0 remains a private draft pending final gameplay verification and Atelier 801's permission. [Release verification and outstanding checks](RELEASE_VERIFICATION.md)

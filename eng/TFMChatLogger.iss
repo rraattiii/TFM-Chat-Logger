@@ -4,7 +4,9 @@
 #ifndef SetupOutput
   #error Supply the private setup output directory with /DSetupOutput.
 #endif
-#define ReleaseVersion "1.0.0-rc.2"
+#ifndef ReleaseVersion
+  #define ReleaseVersion "1.0.0-rc.2"
+#endif
 
 #ifdef SetupQa
   #define ProductName "TFM Chat Logger Setup QA"
@@ -49,7 +51,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#PackageDir}\TFMChatLogger.App.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\ocr\*"; DestDir: "{app}\ocr"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PackageDir}\Notices\*"; DestDir: "{app}\Notices"; Flags: ignoreversion recursesubdirs createallsubdirs
+#if Pos("-rc.", ReleaseVersion)
 Source: "{#PackageDir}\PRIVATE_RELEASE_CANDIDATE.md"; DestDir: "{app}"; Flags: ignoreversion
+#else
+Source: "{#PackageDir}\INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\RELEASE_NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 
 [Icons]
 Name: "{userprograms}\{#ProductName}"; Filename: "{app}\TFMChatLogger.App.exe"; WorkingDir: "{app}"

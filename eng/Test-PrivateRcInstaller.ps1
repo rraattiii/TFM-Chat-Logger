@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)][string]$Iscc,
     [Parameter(Mandatory)][string]$PackageDirectory,
     [Parameter(Mandatory)][string]$PreviousExecutable,
-    [Parameter(Mandatory)][string]$EvidenceDirectory
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [ValidatePattern('^\d+\.\d+\.\d+(-rc\.\d+)?$')][string]$ReleaseVersion = '1.0.0-rc.2',
+    [ValidatePattern('^\d+\.\d+\.\d+(-rc\.\d+)?$')][string]$PreviousVersion = '1.0.0-rc.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +15,8 @@ $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $previous = (Resolve-Path -LiteralPath $PreviousExecutable).Path
 $evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
 $product = 'TFM Chat Logger Setup QA'
-$setupName = 'TFMChatLogger-1.0.0-rc.2-win-x64-Setup.exe'
+$setupName = "TFMChatLogger-$ReleaseVersion-win-x64-Setup.exe"
+$previousSetupName = "TFMChatLogger-$PreviousVersion-win-x64-Setup.exe"
 $runKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'
 $startupName = 'TFMChatLogger.SetupQA'
 $uninstallKey = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/{C21C711B-C0A1-4615-B567-A61676C1883F}_is1'
@@ -50,10 +53,10 @@ $latestSetup = Join-Path $evidence 'latest-setup'
 New-Item -ItemType Directory -Path $earlierPackage | Out-Null
 Copy-Item -LiteralPath $previous -Destination (Join-Path $earlierPackage 'TFMChatLogger.App.exe')
 Copy-Item -LiteralPath (Join-Path $package 'ocr'),(Join-Path $package 'Notices') -Destination $earlierPackage -Recurse
-Copy-Item -LiteralPath (Join-Path $package 'PRIVATE_RELEASE_CANDIDATE.md') -Destination $earlierPackage
+Get-ChildItem -LiteralPath (Split-Path -Parent $previous) -File -Filter '*.md' | Copy-Item -Destination $earlierPackage
 $recipe = Join-Path $PSScriptRoot 'TFMChatLogger.iss'
-& $compiler /Q /DSetupQa "/DPackageDir=$earlierPackage" "/DSetupOutput=$earlierSetup" $recipe
-& $compiler /Q /DSetupQa "/DPackageDir=$package" "/DSetupOutput=$latestSetup" $recipe
+& $compiler /Q /DSetupQa "/DReleaseVersion=$PreviousVersion" "/DPackageDir=$earlierPackage" "/DSetupOutput=$earlierSetup" $recipe
+& $compiler /Q /DSetupQa "/DReleaseVersion=$ReleaseVersion" "/DPackageDir=$package" "/DSetupOutput=$latestSetup" $recipe
 
 $dbPath = Join-Path $evidence 'fictional-journal.db'
 sqlite3.exe -batch $dbPath "CREATE TABLE Journal(Message TEXT); INSERT INTO Journal VALUES('FICTIONAL INSTALLER MARKER'); CREATE TABLE Settings(Key TEXT,Value TEXT); INSERT INTO Settings VALUES('Paused','true'),('RecordPrivate','false'),('Consent','withdrawn');"
@@ -62,7 +65,7 @@ $silent = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 $installArgs = $silent + @('/TASKS=desktopicon',('/DIR="' + $installed + '"'))
 $uninstaller = Join-Path $installed 'unins000.exe'
 try {
-    Invoke-Setup (Join-Path $earlierSetup $setupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'install.log') + '"'))
+    Invoke-Setup (Join-Path $earlierSetup $previousSetupName) ($installArgs + ('/LOG="' + (Join-Path $evidence 'install.log') + '"'))
     Check ((Get-FileHash -LiteralPath $installedExe).Hash -eq (Get-FileHash -LiteralPath $previous).Hash) 'Fresh installation copies the baseline executable.'
     Check ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath $uninstaller)) 'Installer registers a per-user uninstaller.'
     Check ((Get-FileHash -LiteralPath $dbPath).Hash -eq $originalHash) 'Fresh installation preserves the disposable journal and settings.'
