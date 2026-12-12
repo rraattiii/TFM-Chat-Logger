@@ -1,35 +1,72 @@
-# TFM Chat Logger
+<p align="center">
+  <img src="docs/images/cheese-journal.png" alt="" width="76" height="76">
+</p>
 
-Private source repository for the unofficial Windows Transformice chat journal. Public distribution remains blocked.
+<h1 align="center">TFM Chat Logger</h1>
 
-The logger uses window-scoped capture, local Tesseract OCR and SQLite. Capture and journal storage both require explicit permission. Review builds and recording fixtures use separate journals.
+<p align="center">Save Transformice chat and find it again later. Your journal stays on your PC.</p>
 
-## Build and test
+<p align="center">
+  <a href="https://github.com/rraattiii/TFM-Chat-Logger/releases/download/v1.0.0/TFMChatLogger-1.0.0-win-x64-Setup.exe"><img src="docs/images/download-for-windows.png" alt="Download for Windows" width="248" height="50"></a>
+</p>
 
-Use Windows x64, PowerShell and the SDK pinned in `global.json`.
+<p align="center"><strong>Version 1.0.0</strong> · Windows 11, 64-bit (x64) · Free</p>
 
-```powershell
-dotnet restore TFMChatLogger.slnx -r win-x64 --locked-mode
-dotnet build TFMChatLogger.slnx -c Release --no-restore
-dotnet run --project TFMChatLogger.Tests -c Release --no-build
-```
+The download becomes available when v1.0.0 is published. This is an unofficial community app for Transformice.
 
-`eng/Prepare-OcrPackage.ps1` prepares the pinned local OCR package for a separate build folder. The repository contains source and reviewed artwork. Keep journals, screenshots, OCR output, user settings and release binaries outside Git. [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
+![TFM Chat Logger showing conversations, bookmarks and fictional messages](docs/screenshots/journal.png)
 
-Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
+<details>
+<summary>More screenshots</summary>
 
-## Private beta
+![Search and filters in the journal](docs/screenshots/journal-filters.png)
 
-For everyday use, open the Windows x64 private beta in `release/private-beta`. Keep `TFMChatLogger.App.exe` beside its `ocr` folder.
+![Recording and privacy options in Settings](docs/screenshots/settings.png)
 
-On first run, the consent screen asks permission for visible-chat capture, local journal saving, and recording while Transformice is in the background. After you agree, recording starts automatically whenever the logger is running and verified chat is available. It suspends while Transformice is minimized. Private-message saving still requires a separate opt-in.
+All screenshots show the Windows app with fictional chat.
 
-The beta reuses its existing local journal and preferences across launches. The installed logger has a separate profile. Pause, disabled recording options, and withdrawn consent persist. Granting capture again after withdrawal leaves automatic and background recording off until you enable them in Settings.
+</details>
 
-The separate controlled gameplay build in `release/consolidated-private-beta` still uses a disposable journal and a 12-minute test approval. [Controlled gameplay instructions](CONTROLLED_LIVE_TEST.md)
+## Install in three steps
 
-If recording pauses while you browse chat history, return to the newest messages and choose **Resume from latest chat**. [Resume behavior and verification](HISTORY_RESUME.md)
+1. Click **Download for Windows** to get the installer.
+2. Double-click the downloaded file and follow Setup. You can choose to add a desktop shortcut.
+3. Open **TFM Chat Logger** from the Start menu. Review the capture prompt, then choose whether to allow recording. Open Transformice and keep the in-game chat panel visible.
 
-TFM Chat Logger is free. The optional **Support on Patreon** link opens the external page in your default browser. Hide it in **Settings → General**, or build with `-p:PatreonLinkEnabled=false` to hide the link and its setting for everyone using that build.
+## Use the journal
 
-[Gameplay expiry verification](GAMEPLAY_ENDURANCE.md)
+- **Save chat.** After you approve capture, messages the app reads appear in your journal automatically. Use the Pause control whenever you want a break.
+- **Find a message.** Search for a name or phrase, or narrow the journal by conversation, channel, or date. Bookmark messages you want to revisit.
+- **Play with the logger in the background.** When background recording is enabled, the logger can keep reading visible game chat while you use another app. It suspends when Transformice is minimized. The tray icon shows the recording state and lets you pause, resume, or exit.
+
+## Privacy and accuracy
+
+The logger uses an image of the Transformice window to locate the chat panel. It reads the message area on your PC using OCR, which turns text in an image into text you can search. Your journal stays on your PC.
+
+Private-message saving is off by default. Visible whispers can still be processed by OCR while the app reads the chat panel. You can pause recording, withdraw capture permission, set how long messages are kept, or delete saved history in Settings. [Privacy details](https://github.com/rraattiii/TFM-Chat-Logger/blob/release/v1.0.0/PRIVACY.md)
+
+OCR can miss messages or misread names, accents, or punctuation. The bundled reader is designed for English. You can correct saved text in the journal.
+
+## FAQ
+
+**Do I need to install anything else?**
+
+Setup includes the components the logger needs. You can open it directly from the Start menu.
+
+**Why does Windows show a warning?**
+
+This installer is unsigned. Windows may show a SmartScreen warning for an unrecognized download. The release includes a SHA-256 checksum to verify your copy. [Installation guide](https://github.com/rraattiii/TFM-Chat-Logger/blob/release/v1.0.0/INSTALL.md)
+
+**What if recording pauses while I scroll through old chat?**
+
+Return to the newest messages in Transformice and choose **Resume from latest chat**.
+
+**Will uninstalling remove my chats?**
+
+The uninstaller keeps your journal and settings. You can delete your saved history in **Settings → Local data**. [Update and uninstall instructions](https://github.com/rraattiii/TFM-Chat-Logger/blob/release/v1.0.0/INSTALL.md#update-and-uninstall)
+
+<!-- After Atelier 801 approves the optional support link, enable this line in the README:
+[Support on Patreon](https://www.patreon.com/cw/Strelok933)
+-->
+
+[Release notes](https://github.com/rraattiii/TFM-Chat-Logger/blob/release/v1.0.0/RELEASE_NOTES.md) · [Developer, QA, and licensing documentation](docs/README.md)
