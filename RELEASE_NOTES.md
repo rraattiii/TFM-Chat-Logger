@@ -1,15 +1,13 @@
 # TFM Chat Logger 1.0.0
 
-An unofficial Windows x64 journal for visible Transformice chat. This release is based on the approved 1.0.0-rc.2 build.
+Keep a searchable journal of Transformice chat on your Windows PC. TFM Chat Logger is an unofficial community app.
 
-- Local Tesseract OCR and a SQLite journal with conversations, search, channel filters, bookmarks, corrections, export, retention, and encrypted backup.
-- Explicit capture approval, Pause and Resume in the main window and tray, and background capture of the verified game window while its chat is available.
-- Consistent brown styling, simpler Settings, local shutdown diagnostics, and a per-user installer. Windows startup and private-message saving are off on fresh profiles.
-- Existing installed profiles keep their journals and preferences. Automatic missed-message recovery and experimental recognition are outside this release.
-- The OCR worker includes an upstream Leptonica security fix. The installer removes the obsolete curl, SSH and GIF libraries from earlier candidates. The draft includes the native source bundle and third-party notices.
+- Browse saved messages by conversation or channel, search for a phrase, and bookmark messages you want to find again.
+- Choose whether to allow recording. When you enable background recording, the logger can save visible game chat while you use another app. The tray menu lets you pause or exit.
+- Keep your journal on your PC. Private-message saving starts off, and Settings lets you control what is saved and for how long.
 
-## Known limits
+The installer includes everything the logger needs and was tested on Windows 11 x64. Updating keeps your existing journal and preferences. The installer is unsigned, so Windows may show a SmartScreen warning. [Install, update, and verify your download](INSTALL.md)
 
-OCR can miss messages or misread names, punctuation, wrapped lines, and accented text. The bundled model is English. The app can suspend when a chat layout or scroll transition is uncertain and cannot read a minimized game. Reestablishing a live baseline after a history hold can leave messages from that interval unsaved. The journal records when a message was observed. Its results may differ from the text and order you see in the game.
+The app reads text from images and can miss messages or misread names, punctuation, and accents. The text reader is designed for English. Recording suspends while the game is minimized.
 
-[Install and update](INSTALL.md) · [Privacy](PRIVACY.md) · [Third-party notices](eng/THIRD_PARTY_RUNTIME.md)
+[Privacy](PRIVACY.md) · [Release verification](RELEASE_VERIFICATION.md) · [Dependency security and third-party notices](NATIVE_DEPENDENCY_REVIEW.md)

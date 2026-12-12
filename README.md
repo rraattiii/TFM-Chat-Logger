@@ -1,33 +1,72 @@
-# TFM Chat Logger
+<p align="center">
+  <img src="docs/images/cheese-journal.png" alt="" width="76" height="76">
+</p>
 
-An unofficial Windows x64 journal for visible Transformice chat. TFM Chat Logger uses local Tesseract OCR and SQLite. It offers conversations, search, bookmarks, OCR corrections, exports, and local backups.
+<h1 align="center">TFM Chat Logger</h1>
 
-![TFM Chat Logger journal showing fictional conversations](docs/screenshots/journal.png)
+<p align="center">Save Transformice chat and find it again later. Your journal stays on your PC.</p>
 
-## Install and use
+<p align="center">
+  <a href="https://github.com/rraattiii/TFM-Chat-Logger/releases/download/v1.0.0/TFMChatLogger-1.0.0-win-x64-Setup.exe"><img src="docs/images/download-for-windows.png" alt="Download for Windows" width="248" height="50"></a>
+</p>
 
-Open the Windows x64 installer and follow Setup. The app asks for explicit capture approval on first launch. Saving and background recording can run automatically after you approve. Private-message saving and Windows startup are off on new profiles. The tray icon lets you open, pause, resume, or exit the logger.
+<p align="center"><strong>Version 1.0.0</strong> · Windows 11, 64-bit (x64) · Free</p>
 
-[Installation and updates](INSTALL.md) · [Privacy](PRIVACY.md) · [Version 1.0.0 release notes](RELEASE_NOTES.md) · [Third-party notices](eng/THIRD_PARTY_RUNTIME.md)
+The download becomes available when v1.0.0 is published. This is an unofficial community app for Transformice.
 
-If capture pauses while you browse chat history, return to the newest chat and choose **Resume from latest chat**. OCR is imperfect and capture suspends while the game is minimized. [Resume behavior](HISTORY_RESUME.md)
+![TFM Chat Logger showing conversations, bookmarks and fictional messages](docs/screenshots/journal.png)
 
-TFM Chat Logger is free. The optional **Support on Patreon** link opens the external page in your default browser. Build with `-p:PatreonLinkEnabled=false` to hide it.
+<details>
+<summary>More screenshots</summary>
 
-## Build and test
+![Search and filters in the journal](docs/screenshots/journal-filters.png)
 
-Use Windows x64, PowerShell and the SDK pinned in `global.json`.
+![Recording and privacy options in Settings](docs/screenshots/settings.png)
 
-```powershell
-dotnet restore TFMChatLogger.slnx -r win-x64 --locked-mode
-dotnet build TFMChatLogger.slnx -c Release --no-restore
-dotnet run --project TFMChatLogger.Tests -c Release --no-build
-```
+All screenshots show the Windows app with fictional chat.
 
-`eng/Build-OcrNative.ps1` builds the OCR worker from pinned sources. `eng/Build-PrivateRc.ps1 -ReleaseVersion 1.0.0 -NativeOcrBuild <path>` verifies and packages that worker in the Windows x64 installer. Review builds and test fixtures use disposable journals. Keep actual journals, game screenshots, OCR output, user settings, and release binaries outside Git. [Native build and source bundle](eng/OCR_SOURCE.md) · [Artwork credits](VisualReview/CREDITS_AND_ASSETS.md)
+</details>
 
-Use the native-style replay for recording benchmarks. It reports OCR omissions, parsing or channel rejection, tracking failures and persistence failures separately. [Compact viewport fix and replay command](COMPACT_VIEWPORT_FIX.md)
+## Install in three steps
 
-## Release verification
+1. Click **Download for Windows** to get the installer.
+2. Double-click the downloaded file and follow Setup. You can choose to add a desktop shortcut.
+3. Open **TFM Chat Logger** from the Start menu. Review the capture prompt, then choose whether to allow recording. Open Transformice and keep the in-game chat panel visible.
 
-Version 1.0.0 remains a private draft pending final gameplay verification and Atelier 801's permission. [Release verification and outstanding checks](RELEASE_VERIFICATION.md)
+## Use the journal
+
+- **Save chat.** After you approve capture, messages the app reads appear in your journal automatically. Use the Pause control whenever you want a break.
+- **Find a message.** Search for a name or phrase, or narrow the journal by conversation, channel, or date. Bookmark messages you want to revisit.
+- **Play with the logger in the background.** When background recording is enabled, the logger can keep reading visible game chat while you use another app. It suspends when Transformice is minimized. The tray icon shows the recording state and lets you pause, resume, or exit.
+
+## Privacy and accuracy
+
+The logger uses an image of the Transformice window to locate the chat panel. It reads the message area on your PC using OCR, which turns text in an image into text you can search. Your journal stays on your PC.
+
+Private-message saving is off by default. Visible whispers can still be processed by OCR while the app reads the chat panel. You can pause recording, withdraw capture permission, set how long messages are kept, or delete saved history in Settings. [Privacy details](PRIVACY.md)
+
+OCR can miss messages or misread names, accents, or punctuation. The bundled reader is designed for English. You can correct saved text in the journal.
+
+## FAQ
+
+**Do I need to install anything else?**
+
+Setup includes the components the logger needs. You can open it directly from the Start menu.
+
+**Why does Windows show a warning?**
+
+This installer is unsigned. Windows may show a SmartScreen warning for an unrecognized download. The release includes a SHA-256 checksum to verify your copy. [Installation guide](INSTALL.md)
+
+**What if recording pauses while I scroll through old chat?**
+
+Return to the newest messages in Transformice and choose **Resume from latest chat**.
+
+**Will uninstalling remove my chats?**
+
+The uninstaller keeps your journal and settings. You can delete your saved history in **Settings → Local data**. [Update and uninstall instructions](INSTALL.md#update-and-uninstall)
+
+<!-- After Atelier 801 approves the optional support link, enable this line in the README:
+[Support on Patreon](https://www.patreon.com/cw/Strelok933)
+-->
+
+[Release notes](RELEASE_NOTES.md) · [Developer, QA, and licensing documentation](docs/README.md)
